@@ -60,8 +60,8 @@ async fn seed_inventory(ctx: &AppContext) {
                 &format!("web-{n:02}"),
                 &[
                     ("Owner", "platform"),
-                    ("Environment", "dev"),
-                    ("Application", "app"),
+                    ("environment", "dev"),
+                    ("application", "app"),
                 ],
             )
         })
@@ -264,7 +264,7 @@ async fn detail_renders_as_drawer_or_page_with_history() {
                 && body.contains("<ins>sre</ins>")
         );
         assert!(body.contains("<del>running</del>") && body.contains("<ins>stopped</ins>"));
-        assert!(body.contains("Missing required: Environment, Application"));
+        assert!(body.contains("Missing required: environment, application"));
 
         let page = request.get(&format!("/inventory/{id}")).await;
         assert!(page.text().contains("<html"));

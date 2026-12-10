@@ -166,7 +166,15 @@ pub struct Compliance {
 
 #[must_use]
 pub fn tag_value<'a>(tags: &'a Value, key: &str) -> Option<&'a str> {
-    tags.get(key).and_then(Value::as_str)
+    let object = tags.as_object()?;
+    object
+        .get(key)
+        .or_else(|| {
+            object
+                .iter()
+                .find_map(|(name, value)| name.eq_ignore_ascii_case(key).then_some(value))
+        })?
+        .as_str()
 }
 
 /// Required tags the resource lacks. A tag with an empty value counts as
@@ -632,6 +640,25 @@ mod tests {
             ),
             Vec::<&str>::new()
         );
+    }
+
+    #[test]
+    fn tag_keys_match_regardless_of_case() {
+        let required = vec!["environment".to_string(), "application".to_string()];
+        let tags = json!({"Prefix": "x", "ENVIRONMENT": "prod", "Application": "app"});
+        assert_eq!(tag_value(&tags, "environment"), Some("prod"));
+        assert_eq!(tag_value(&tags, "PREFIX"), Some("x"));
+        assert_eq!(missing_required_tags(&tags, &required), Vec::<&str>::new());
+        assert_eq!(
+            missing_required_tags(&json!({"ENVIRONMENT": ""}), &required),
+            vec!["environment", "application"]
+        );
+    }
+
+    #[test]
+    fn exact_key_wins_over_a_differently_cased_one() {
+        let tags = json!({"Owner": "upper", "owner": "lower"});
+        assert_eq!(tag_value(&tags, "owner"), Some("lower"));
     }
 
     #[test]
