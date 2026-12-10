@@ -17,3 +17,5 @@ target/
 
 *.sqlite
 *.sqlite-*
+# Local dev state (session secret, pid, log)
+.dev/
