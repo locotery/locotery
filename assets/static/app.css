@@ -184,3 +184,32 @@ tr.deleted td {
 .history {
   padding-left: 1.2rem;
 }
+
+.account-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 1rem;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.account-actions button {
+  width: auto;
+}
+
+.lookup {
+  margin-top: 1rem;
+  list-style: none;
+  padding-left: 0;
+}
+
+.lookup .ok::before { content: "✓ "; color: #16a34a; }
+.lookup .bad::before { content: "✗ "; color: #dc2626; }
+
+.row-actions details {
+  min-width: 14rem;
+}

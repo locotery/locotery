@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     models::{
+        accounts,
         resources::{self, ScanOutcome, ScanScope},
         sync_runs::{self, final_status, now, RunStatus, ScopeError},
     },
@@ -47,14 +48,14 @@ impl ScopeJob {
 }
 
 #[must_use]
-pub fn plan(settings: &Settings, collectors: &[Box<dyn Collector>]) -> Vec<ScopeJob> {
+pub fn plan(accounts: &[accounts::Model], collectors: &[Box<dyn Collector>]) -> Vec<ScopeJob> {
     let mut jobs = Vec::new();
-    for stack in &settings.stacks {
+    for stack in accounts.iter().filter(|a| a.enabled) {
         for collector in collectors {
             let regions: Vec<Option<String>> = if collector.is_global() {
                 vec![None]
             } else {
-                stack.regions.iter().cloned().map(Some).collect()
+                stack.region_list().into_iter().map(Some).collect()
             };
             jobs.extend(regions.into_iter().map(|region| ScopeJob {
                 stack: stack.name.clone(),
@@ -189,12 +190,18 @@ async fn execute(ctx: &AppContext, run_id: i64) -> Result<()> {
         ));
     }
     let run = sync_runs::Model::find_by_id(&ctx.db, run_id).await?;
+    let accounts = accounts::Model::list_enabled(&ctx.db).await?;
+    if accounts.is_empty() {
+        return Err(Error::string(
+            "no accounts to sync: add one under Admin > Accounts",
+        ));
+    }
     let collectors = collectors::all();
-    let jobs = plan(&settings, &collectors);
+    let jobs = plan(&accounts, &collectors);
 
     let base = base_config(&settings.aws.sts_region).await;
     let mut accesses: HashMap<String, AccountAccess> = HashMap::new();
-    for stack in &settings.stacks {
+    for stack in &accounts {
         accesses.insert(
             stack.name.clone(),
             AccountAccess::assume(&base, &settings.aws, stack).await,
@@ -240,27 +247,40 @@ async fn execute(ctx: &AppContext, run_id: i64) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::{AwsConfig, StackConfig};
 
-    fn settings() -> Settings {
-        Settings {
-            stacks: vec![
-                StackConfig {
-                    name: "dev".to_string(),
-                    account_id: "111111111111".to_string(),
-                    color: "#000".to_string(),
-                    regions: vec!["eu-central-1".to_string(), "eu-west-1".to_string()],
-                },
-                StackConfig {
-                    name: "prod".to_string(),
-                    account_id: "222222222222".to_string(),
-                    color: "#000".to_string(),
-                    regions: vec!["eu-central-1".to_string()],
-                },
-            ],
-            entra: None,
-            aws: AwsConfig::default(),
+    fn account(
+        id: i64,
+        name: &str,
+        account_id: &str,
+        regions: &[&str],
+        enabled: bool,
+    ) -> accounts::Model {
+        let now = chrono::Utc::now().into();
+        accounts::Model {
+            created_at: now,
+            updated_at: now,
+            id,
+            name: name.to_string(),
+            account_id: account_id.to_string(),
+            color: "#000000".to_string(),
+            regions: serde_json::json!(regions),
+            enabled,
+            discovered_from: None,
         }
+    }
+
+    fn accounts() -> Vec<accounts::Model> {
+        vec![
+            account(
+                1,
+                "dev",
+                "111111111111",
+                &["eu-central-1", "eu-west-1"],
+                true,
+            ),
+            account(2, "prod", "222222222222", &["eu-central-1"], true),
+            account(3, "retired", "333333333333", &["eu-central-1"], false),
+        ]
     }
 
     #[test]
@@ -268,8 +288,8 @@ mod tests {
         let collectors = collectors::all();
         let global = collectors.iter().filter(|c| c.is_global()).count();
         let regional = collectors.len() - global;
-        let jobs = plan(&settings(), &collectors);
-        // dev: 2 regions, prod: 1 region.
+        let jobs = plan(&accounts(), &collectors);
+        // dev: 2 regions, prod: 1 region; the disabled account is skipped.
         assert_eq!(jobs.len(), (global * 2) + regional * 3);
 
         let iam: Vec<_> = jobs.iter().filter(|j| j.service == "iam").collect();
@@ -277,5 +297,7 @@ mod tests {
         assert!(iam.iter().all(|j| j.region.is_none()));
         assert_eq!(iam[0].label(), "dev/global/iam");
         assert!(jobs.iter().any(|j| j.label() == "dev/eu-west-1/ec2"));
+        assert!(jobs.iter().all(|j| j.stack != "retired"));
+        assert_eq!(plan(&[], &collectors), Vec::new());
     }
 }

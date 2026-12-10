@@ -1,7 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use loco_rs::{app::AppContext, config::Config, Error, Result};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::models::users::Role;
 
@@ -11,7 +11,6 @@ pub const ALL_STACKS: &str = "all";
 /// kept in the shared store.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
-    pub stacks: Vec<StackConfig>,
     #[serde(default)]
     pub entra: Option<EntraConfig>,
     #[serde(default)]
@@ -34,6 +33,9 @@ pub struct AwsConfig {
     pub sts_region: String,
     #[serde(default = "default_max_concurrency")]
     pub max_concurrency: usize,
+    /// Regions offered when an admin adds an account.
+    #[serde(default = "default_regions")]
+    pub default_regions: Vec<String>,
     /// Tag keys every inventoried resource should carry.
     #[serde(default)]
     pub required_tags: Vec<String>,
@@ -45,6 +47,10 @@ const fn default_enabled() -> bool {
 
 fn default_role_name() -> String {
     "InfraInventoryReadOnlyRole".to_string()
+}
+
+fn default_regions() -> Vec<String> {
+    vec!["eu-central-1".to_string()]
 }
 
 fn default_sts_region() -> String {
@@ -61,20 +67,12 @@ impl Default for AwsConfig {
             enabled: default_enabled(),
             role_name: default_role_name(),
             external_id: None,
+            default_regions: default_regions(),
             sts_region: default_sts_region(),
             max_concurrency: default_max_concurrency(),
             required_tags: Vec::new(),
         }
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct StackConfig {
-    pub name: String,
-    pub account_id: String,
-    pub color: String,
-    #[serde(default)]
-    pub regions: Vec<String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -126,31 +124,6 @@ impl Settings {
     }
 
     fn validate(&self) -> Result<()> {
-        if self.stacks.is_empty() {
-            return Err(Error::string(
-                "settings.stacks must list at least one stack",
-            ));
-        }
-        let mut seen = BTreeSet::new();
-        for stack in &self.stacks {
-            let valid_name = !stack.name.is_empty()
-                && stack
-                    .name
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-            if !valid_name || stack.name == ALL_STACKS {
-                return Err(Error::string(&format!(
-                    "settings.stacks: invalid stack name `{}` (lowercase letters, digits, `-`; not `{ALL_STACKS}`)",
-                    stack.name
-                )));
-            }
-            if !seen.insert(stack.name.as_str()) {
-                return Err(Error::string(&format!(
-                    "settings.stacks: duplicate stack `{}`",
-                    stack.name
-                )));
-            }
-        }
         if self.aws.max_concurrency == 0 {
             return Err(Error::string(
                 "settings.aws.max_concurrency must be at least 1",
@@ -158,15 +131,6 @@ impl Settings {
         }
         if self.aws.role_name.trim().is_empty() {
             return Err(Error::string("settings.aws.role_name must not be empty"));
-        }
-        for stack in &self.stacks {
-            if stack.account_id.len() != 12 || !stack.account_id.chars().all(|c| c.is_ascii_digit())
-            {
-                return Err(Error::string(&format!(
-                    "settings.stacks: `{}` account_id must be 12 digits",
-                    stack.name
-                )));
-            }
         }
         if let Some(entra) = self.enabled_entra() {
             let blank = [
@@ -195,55 +159,37 @@ impl Settings {
     pub fn enabled_entra(&self) -> Option<&EntraConfig> {
         self.entra.as_ref().filter(|e| e.enabled)
     }
-
-    #[must_use]
-    pub fn stack(&self, name: &str) -> Option<&StackConfig> {
-        self.stacks.iter().find(|s| s.name == name)
-    }
-
-    #[must_use]
-    pub fn stack_for_account(&self, account_id: &str) -> Option<&StackConfig> {
-        self.stacks.iter().find(|s| s.account_id == account_id)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn stack(name: &str) -> StackConfig {
-        StackConfig {
-            name: name.to_string(),
-            account_id: "111111111111".to_string(),
-            color: "#000".to_string(),
-            regions: vec!["eu-central-1".to_string()],
-        }
-    }
-
-    fn settings(stacks: Vec<StackConfig>) -> Settings {
+    fn settings() -> Settings {
         Settings {
-            stacks,
             entra: None,
             aws: AwsConfig::default(),
         }
     }
 
     #[test]
-    fn rejects_reserved_duplicate_and_malformed_stack_names() {
-        assert!(settings(vec![stack("all")]).validate().is_err());
-        assert!(settings(vec![stack("prod"), stack("prod")])
-            .validate()
-            .is_err());
-        assert!(settings(vec![stack("Prod")]).validate().is_err());
-        assert!(settings(vec![]).validate().is_err());
-        assert!(settings(vec![stack("prod"), stack("stg")])
-            .validate()
-            .is_ok());
+    fn an_empty_install_is_valid_and_aws_settings_are_checked() {
+        assert!(settings().validate().is_ok());
+        let mut bad = settings();
+        bad.aws.max_concurrency = 0;
+        assert!(bad.validate().is_err());
+        let mut bad = settings();
+        bad.aws.role_name = "  ".to_string();
+        assert!(bad.validate().is_err());
+        assert_eq!(
+            settings().aws.default_regions,
+            vec!["eu-central-1".to_string()]
+        );
     }
 
     #[test]
     fn enabled_entra_requires_every_field_and_a_role_map() {
-        let mut s = settings(vec![stack("prod")]);
+        let mut s = settings();
         s.entra = Some(EntraConfig {
             enabled: true,
             tenant_id: "tid".to_string(),

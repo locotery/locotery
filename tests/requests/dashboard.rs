@@ -2,7 +2,7 @@ use loco_rs::testing::prelude::*;
 use locotery::app::App;
 use serial_test::serial;
 
-use super::prepare_data::{sign_in_as, VIEWER_EMAIL};
+use super::prepare_data::{seed_accounts, sign_in_as, VIEWER_EMAIL};
 
 #[tokio::test]
 #[serial]
@@ -28,6 +28,7 @@ async fn signed_out_browser_is_sent_to_login_and_htmx_gets_hx_redirect() {
 async fn renders_full_page_or_partial_and_filters_by_stack() {
     request::<App, _, _>(|mut request, ctx| async move {
         seed::<App>(&ctx).await.unwrap();
+        seed_accounts(&ctx).await;
         sign_in_as(&mut request, &ctx, VIEWER_EMAIL).await;
 
         let full = request.get("/").await;
@@ -67,8 +68,32 @@ async fn renders_full_page_or_partial_and_filters_by_stack() {
 async fn unknown_stack_is_a_bad_request() {
     request::<App, _, _>(|mut request, ctx| async move {
         seed::<App>(&ctx).await.unwrap();
+        seed_accounts(&ctx).await;
         sign_in_as(&mut request, &ctx, VIEWER_EMAIL).await;
         request.get("/?stack=qa").await.assert_status_bad_request();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_fresh_install_has_no_accounts_and_says_how_to_add_one() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        seed::<App>(&ctx).await.unwrap();
+
+        sign_in_as(&mut request, &ctx, VIEWER_EMAIL).await;
+        let body = request.get("/").await.text();
+        assert!(body.contains("No AWS accounts yet"));
+        assert!(body.contains("An admin needs to add"));
+        assert!(!body.contains("Add an account"));
+        request
+            .get("/?stack=prod")
+            .await
+            .assert_status_bad_request();
+
+        sign_in_as(&mut request, &ctx, super::prepare_data::ADMIN_EMAIL).await;
+        let body = request.get("/").await.text();
+        assert!(body.contains(r#"href="/admin/accounts""#) && body.contains("Add an account"));
     })
     .await;
 }

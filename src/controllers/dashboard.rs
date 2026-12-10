@@ -4,8 +4,7 @@ use loco_rs::prelude::*;
 
 use crate::{
     extractors::{HxRequest, StackFilter},
-    models::{resources, sync_runs, users},
-    settings::Settings,
+    models::{accounts, resources, sync_runs, users},
     views::{
         inventory::SyncRunView,
         layout::{CurrentUserView, StackView},
@@ -20,7 +19,7 @@ pub async fn index(
     ViewEngine(v): ViewEngine<TeraView>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let settings = Settings::from_context(&ctx)?;
+    let accounts = accounts::Model::list_all(&ctx.db).await?;
     let counts = resources::Model::counts_by_stack(&ctx.db).await?;
     let latest_sync = sync_runs::Model::latest(&ctx.db).await?;
     let template = if hx {
@@ -33,7 +32,8 @@ pub async fn index(
         template,
         data!({
             "current_user": CurrentUserView::from(&user),
-            "stacks": StackView::list(&settings, &stack, &counts),
+            "stacks": StackView::list(&accounts, &stack, &counts),
+            "is_admin": user.is_admin(),
             "sync": latest_sync.as_ref().map(SyncRunView::from),
             "stack_filter": stack.as_param(),
             "path": "/",

@@ -1,0 +1,88 @@
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+
+<article>
+  <header><strong>Add an account</strong></header>
+  {% if form.error %}<p class="notice error" role="alert">{{ form.error }}</p>{% endif %}
+  <form id="add-account" method="post" action="/admin/accounts"
+        hx-post="/admin/accounts" hx-target="#accounts-panel" hx-swap="innerHTML">
+    {{ csrf_field() }}
+    <input type="hidden" name="source" value="{{ form.source }}">
+    <div class="account-form">
+      <label>Account ID
+        <input type="text" name="account_id" value="{{ form.account_id }}" inputmode="numeric"
+               pattern="[0-9]{12}" maxlength="12" placeholder="123456789012" required autocomplete="off">
+      </label>
+      <label>Name
+        <input type="text" name="name" value="{{ form.name }}" placeholder="e.g. prod" required autocomplete="off">
+      </label>
+      <label>Regions
+        <input type="text" name="regions" value="{{ form.regions }}" placeholder="eu-central-1, eu-west-1" required autocomplete="off">
+      </label>
+    </div>
+    <div class="account-actions">
+      <button type="submit">Add account</button>
+      {% if aws_enabled %}
+      <button type="button" class="secondary outline" hx-post="/admin/accounts/lookup"
+              hx-include="#add-account" hx-target="#accounts-panel" hx-swap="innerHTML">Look up name in AWS</button>
+      {% endif %}
+    </div>
+    {% if form.discovered %}
+    <ul class="lookup">
+      {% if form.role_ok %}<li class="ok">Role <code>{{ role_name }}</code> works in this account.</li>{% endif %}
+      {% if form.role_problem %}<li class="bad">{{ form.role_problem }}</li>{% endif %}
+      {% if form.source == "organizations" %}<li>Name read from AWS Organizations.</li>{% endif %}
+      {% if form.source == "alias" %}<li>Name taken from the account alias.</li>{% endif %}
+      {% for note in form.notes %}<li><small>{{ note }}</small></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </form>
+</article>
+
+<figure>
+  <table class="striped">
+    <thead><tr><th>Account</th><th>Regions</th><th>Inventory</th><th>Sync</th><th></th></tr></thead>
+    <tbody>
+      {% for a in accounts %}
+      <tr id="account-{{ a.id }}" {% if not a.enabled %}class="deleted"{% endif %}>
+        <td>
+          <span class="stack-dot" style="background: {{ a.color }}"></span><strong>{{ a.name }}</strong><br>
+          <small><code>{{ a.account_id }}</code>{% if a.discovered_from %} · name from {{ a.discovered_from }}{% endif %}</small>
+        </td>
+        <td><small>{{ a.regions }}</small></td>
+        <td><a href="/inventory?stack={{ a.name }}">{{ a.resources }} resource{% if a.resources != 1 %}s{% endif %}</a></td>
+        <td>
+          {% if a.enabled %}<span class="badge ok">on</span>{% else %}<span class="badge">off</span>{% endif %}
+        </td>
+        <td class="row-actions">
+          <details>
+            <summary>Edit</summary>
+            {% if row_error_id == a.id %}<p class="notice error" role="alert">{{ row_error }}</p>{% endif %}
+            <form method="post" action="/admin/accounts/{{ a.id }}"
+                  hx-post="/admin/accounts/{{ a.id }}" hx-target="#accounts-panel" hx-swap="innerHTML">
+              {{ csrf_field() }}
+              <label>Name <input type="text" name="name" value="{{ a.name }}" required></label>
+              <label>Regions <input type="text" name="regions" value="{{ a.regions }}" required></label>
+              <label>Colour <input type="text" name="color" value="{{ a.color }}" pattern="#[0-9a-fA-F]{6}" required></label>
+              <button type="submit">Save</button>
+            </form>
+            <form method="post" action="/admin/accounts/{{ a.id }}/enabled"
+                  hx-post="/admin/accounts/{{ a.id }}/enabled" hx-target="#accounts-panel" hx-swap="innerHTML" class="inline">
+              {{ csrf_field() }}
+              <input type="hidden" name="enabled" value="{% if a.enabled %}false{% else %}true{% endif %}">
+              <button type="submit" class="secondary outline">{% if a.enabled %}Stop syncing{% else %}Resume syncing{% endif %}</button>
+            </form>
+            <form method="post" action="/admin/accounts/{{ a.id }}/delete"
+                  hx-post="/admin/accounts/{{ a.id }}/delete" hx-target="#accounts-panel" hx-swap="innerHTML" class="inline"
+                  hx-confirm="Remove {{ a.name }} and its {{ a.resources }} inventoried resources, including their history? This cannot be undone.">
+              {{ csrf_field() }}
+              <button type="submit" class="secondary">Remove</button>
+            </form>
+          </details>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">No accounts yet. Add one above to start inventorying it.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>

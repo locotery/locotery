@@ -2,6 +2,7 @@
 
 pub mod prelude;
 
+pub mod accounts;
 pub mod resource_snapshots;
 pub mod resources;
 pub mod sync_runs;

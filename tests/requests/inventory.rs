@@ -12,7 +12,9 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 use serial_test::serial;
 
-use super::prepare_data::{csrf_from, sign_in_as, with_cookies, ADMIN_EMAIL, VIEWER_EMAIL};
+use super::prepare_data::{
+    csrf_from, seed_accounts, sign_in_as, with_cookies, ADMIN_EMAIL, VIEWER_EMAIL,
+};
 
 fn resource(
     account: &str,
@@ -36,6 +38,7 @@ fn resource(
 
 async fn seed_inventory(ctx: &AppContext) {
     seed::<App>(ctx).await.unwrap();
+    seed_accounts(ctx).await;
     let dev = ScanScope {
         account_id: "000000000002",
         stack: "dev",
@@ -278,6 +281,7 @@ async fn detail_renders_as_drawer_or_page_with_history() {
 async fn sync_is_admin_only_and_reports_progress_and_failure() {
     request_with_config::<App, _, _>(with_cookies(), |mut request, ctx| async move {
         seed::<App>(&ctx).await.unwrap();
+        seed_accounts(&ctx).await;
 
         sign_in_as(&mut request, &ctx, VIEWER_EMAIL).await;
         let token = csrf_from(&request, "/inventory").await;
@@ -326,6 +330,7 @@ async fn sync_is_admin_only_and_reports_progress_and_failure() {
 async fn an_active_run_polls_and_blocks_a_second_start() {
     request_with_config::<App, _, _>(with_cookies(), |mut request, ctx| async move {
         seed::<App>(&ctx).await.unwrap();
+        seed_accounts(&ctx).await;
         let StartOutcome::Started(active) = sync_runs::Model::start(&ctx.db, "manual", None)
             .await
             .unwrap()
@@ -364,6 +369,32 @@ async fn dashboard_shows_resource_counts_per_stack() {
         assert!(body.contains("<strong>28</strong> resources"));
         assert!(body.contains(r#"href="/inventory?stack=prod""#));
         assert!(body.contains("<strong>1</strong> resource<"));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn without_accounts_sync_asks_for_one_and_the_table_explains() {
+    request_with_config::<App, _, _>(with_cookies(), |mut request, ctx| async move {
+        seed::<App>(&ctx).await.unwrap();
+        sign_in_as(&mut request, &ctx, ADMIN_EMAIL).await;
+
+        let page = request.get("/inventory").await.text();
+        assert!(page.contains("Add an AWS account"), "{page}");
+        assert!(page.contains(r#"href="/admin/accounts""#));
+
+        let token = csrf_from(&request, "/inventory").await;
+        let res = request
+            .post("/inventory/sync")
+            .add_header("hx-request", "true")
+            .add_header("x-csrf-token", token.as_str())
+            .await;
+        assert!(res.text().contains("Add an account first"));
+        assert!(
+            sync_runs::Model::latest(&ctx.db).await.unwrap().is_none(),
+            "no run is created"
+        );
     })
     .await;
 }

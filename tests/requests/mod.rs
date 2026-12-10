@@ -6,3 +6,5 @@ mod prepare_data;
 mod sessions;
 
 pub mod inventory;
+
+pub mod admin_accounts;

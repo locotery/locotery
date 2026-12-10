@@ -7,7 +7,7 @@ use serde::Deserialize;
 use crate::{
     extractors::{HxRequest, RequireAdmin, StackFilter},
     models::{
-        resource_snapshots,
+        accounts, resource_snapshots,
         resources::{self, Filter},
         sync_runs::{self, StartOutcome},
         users,
@@ -112,6 +112,8 @@ pub async fn index(
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     let settings = Settings::from_context(&ctx)?;
+    let accounts = accounts::Model::list_all(&ctx.db).await?;
+    let colors = accounts::Model::colors(&accounts);
     let filter = params.filter(&stack);
     let required = &settings.aws.required_tags;
     let page_number = params.page.unwrap_or(1);
@@ -136,7 +138,7 @@ pub async fn index(
     let rows: Vec<ResourceRowView> = page
         .items
         .iter()
-        .map(|r| ResourceRowView::new(r, &settings))
+        .map(|r| ResourceRowView::new(r, &settings, &colors))
         .collect();
     let current = page.page;
     let page_url = |n: u64| format!("/inventory?{}", params.query_string(&stack_param, Some(n)));
@@ -151,7 +153,7 @@ pub async fn index(
                 "is_admin": user.is_admin(),
                 "path": "/inventory",
                 "stack_filter": stack_param,
-                "stack_links": StackLink::list(&settings, &stack, |name| {
+                "stack_links": StackLink::list(&accounts, &stack, |name| {
                     format!("/inventory?{}", params.query_string(name, None))
                 }),
                 "params": {
@@ -172,6 +174,7 @@ pub async fn index(
                 "compliance": compliance,
                 "required_tags": required,
                 "sync": latest_run.as_ref().map(SyncRunView::from),
+                "has_accounts": !accounts.is_empty(),
             }),
         )
 }
@@ -185,6 +188,7 @@ pub async fn show(
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     let settings = Settings::from_context(&ctx)?;
+    let colors = accounts::Model::colors(&accounts::Model::list_all(&ctx.db).await?);
     let resource = resources::Model::find_by_id(&ctx.db, id).await?;
     let history = resource_snapshots::Model::history(&ctx.db, resource.id, HISTORY_LIMIT).await?;
     let template = if hx {
@@ -197,7 +201,7 @@ pub async fn show(
         template,
         data!({
             "current_user": CurrentUserView::from(&user),
-            "resource": ResourceDetailView::new(&resource, &history, &settings),
+            "resource": ResourceDetailView::new(&resource, &history, &settings, &colors),
         }),
     )
 }
@@ -243,6 +247,15 @@ pub async fn start_sync(
     ViewEngine(v): ViewEngine<TeraView>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
+    if accounts::Model::list_enabled(&ctx.db).await?.is_empty() {
+        let latest = sync_runs::Model::latest(&ctx.db).await?;
+        return sync_panel(
+            &v,
+            &admin,
+            latest.as_ref(),
+            Some("Add an account first (Accounts, in the menu)."),
+        );
+    }
     match sync_runs::Model::start(&ctx.db, "manual", Some(admin.id)).await? {
         StartOutcome::AlreadyActive(run) => {
             sync_panel(&v, &admin, Some(&run), Some("A sync is already running."))

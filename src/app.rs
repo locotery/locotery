@@ -67,6 +67,7 @@ impl Hooks for App {
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
+            .add_route(controllers::admin_accounts::routes())
             .add_route(controllers::inventory::routes())
             .add_route(controllers::admin_users::routes())
             .add_route(controllers::dashboard::routes())
