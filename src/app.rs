@@ -16,8 +16,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::{
-    controllers, initializers, models::_entities::users, services::auth::entra::EntraClient,
-    settings::Settings, tasks, workers::downloader::DownloadWorker,
+    controllers, initializers,
+    models::_entities::{resource_snapshots, resources, sync_runs, users},
+    services::auth::entra::EntraClient,
+    settings::Settings,
+    tasks,
 };
 
 pub struct App;
@@ -64,6 +67,7 @@ impl Hooks for App {
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
+            .add_route(controllers::inventory::routes())
             .add_route(controllers::admin_users::routes())
             .add_route(controllers::dashboard::routes())
             .add_route(controllers::passwords::routes())
@@ -71,18 +75,24 @@ impl Hooks for App {
             .add_route(controllers::sessions::routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-        queue.register(DownloadWorker::build(ctx)).await?;
+        queue
+            .register(crate::workers::inventory_sync::Worker::build(ctx))
+            .await?;
         Ok(())
     }
 
     #[allow(unused_variables)]
     fn register_tasks(tasks: &mut Tasks) {
         tasks.register(tasks::user_role::UserRole);
+        tasks.register(tasks::inventory_sync::InventorySync);
         // tasks-inject (do not remove)
         tasks.register(tasks::user_create::UserCreate);
         tasks.register(tasks::user_delete::UserDelete);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
+        truncate_table(&ctx.db, resource_snapshots::Entity).await?;
+        truncate_table(&ctx.db, resources::Entity).await?;
+        truncate_table(&ctx.db, sync_runs::Entity).await?;
         truncate_table(&ctx.db, users::Entity).await?;
         Ok(())
     }

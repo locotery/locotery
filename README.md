@@ -44,3 +44,65 @@ Run the web server with `locotery-cli start`, and run one or more
 
 On each sign-in, a user's role is updated from their App Role assignment. Local
 password accounts with the same email are linked on first SSO sign-in.
+
+## AWS inventory
+
+Locotery runs in `backplane` and assumes one read-only role in every account
+(`backplane`, `dev`, `stg`, `prod`), so each account needs the role and the
+Locotery task role needs permission to assume it. No access keys are stored.
+
+- Role name: `InfraInventoryReadOnlyRole` (`AWS_INVENTORY_ROLE_NAME`). If you set
+  `AWS_INVENTORY_EXTERNAL_ID`, the trust policy must require that external ID.
+- Trust: the Locotery task role in `backplane`.
+- Permissions the role needs (all read-only):
+  `ec2:DescribeInstances`, `ec2:DescribeSecurityGroups`, `ec2:DescribeVolumes`,
+  `ec2:DescribeVpcs`, `ecs:ListClusters`, `ecs:DescribeClusters`,
+  `ecs:ListServices`, `ecs:DescribeServices`, `rds:DescribeDBInstances`,
+  `rds:DescribeDBClusters`, `elasticache:DescribeReplicationGroups`,
+  `elasticache:DescribeCacheClusters`, `elasticache:ListTagsForResource`,
+  `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeTags`,
+  `cloudfront:ListDistributions`, `cloudfront:ListTagsForResource`,
+  `s3:ListAllMyBuckets`, `s3:GetBucketTagging`, `s3:GetBucketPublicAccessBlock`,
+  `iam:ListRoles`, `iam:ListRoleTags`.
+- Locotery's own role needs `sts:AssumeRole` on
+  `arn:aws:iam::<account>:role/InfraInventoryReadOnlyRole` for each account.
+
+Account IDs, regions and required tags are in the `settings:` block of
+`config/<env>.yaml`. Only the listed regions are scanned. Locally, run with
+`AWS_PROFILE=<profile>` (the profile's identity must be allowed to assume the
+role) or set `AWS_INVENTORY_ENABLED=false` to use the UI without AWS.
+
+Syncs run from the **Sync now** button (admins), or `cargo loco task
+inventory:sync`. In production the scheduler runs the task hourly at :15; run
+one `locotery-cli scheduler` process for that.
+
+## Docker
+
+```sh
+docker run --rm -p 5150:5150 \
+  -e DATABASE_URL=postgres://user:pass@db:5432/locotery \
+  -e SESSION_SECRET="$(openssl rand -base64 64)" \
+  -e HOST=https://locotery.example.com \
+  -e MAILER_HOST=smtp.example.com -e MAILER_USER=... -e MAILER_PASSWORD=... \
+  -e ENTRA_TENANT_ID=... -e ENTRA_CLIENT_ID=... -e ENTRA_CLIENT_SECRET=... \
+  -e ENTRA_REDIRECT_URL=https://locotery.example.com/auth/entra/callback \
+  locotery/locotery
+```
+
+The image runs in `production` mode as a non-root user and needs the variables in
+the table above (`ENTRA_ENABLED=false` skips Entra ID). The image contains no
+secrets. Three commands share one image:
+
+- web server: `locotery/locotery` (default, `start`)
+- queue worker: `locotery/locotery start --worker`
+- scheduler: `locotery/locotery scheduler`
+
+Create the first admin with
+`docker run --rm ... locotery/locotery task user:create email:you@example.com name:You password:... role:admin`
+(the app creates the schema on first start; run the task after that).
+
+Tags: `edge` is built from every push to `main` (bleeding edge, may break).
+`X.Y.Z`, `X.Y` and `latest` are published only for stable releases (a `vX.Y.Z`
+tag); `latest` never points at `main` or a pre-release. The image is
+**`linux/arm64` only** (Graviton, Apple silicon). On an amd64 host, build it
+yourself with `docker build -t locotery .`.

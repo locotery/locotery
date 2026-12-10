@@ -1,0 +1,42 @@
+<h2>{{ resource.row.name }}{% if resource.row.deleted %} <span class="badge">deleted</span>{% endif %}</h2>
+<p><small class="arn">{{ resource.row.arn }}</small></p>
+<dl>
+  <dt>Stack</dt><dd><span class="stack-dot" style="background: {{ resource.row.stack_color }}"></span>{{ resource.row.stack }} · account <code>{{ resource.account_id }}</code></dd>
+  <dt>Type</dt><dd>{{ resource.row.service }} / {{ resource.row.resource_type }} · {{ resource.row.region }}</dd>
+  <dt>First seen</dt><dd>{{ resource.first_seen }}</dd>
+  <dt>Last seen</dt><dd>{{ resource.row.last_seen }}</dd>
+  {% if resource.deleted_at %}<dt>Deleted</dt><dd>{{ resource.deleted_at }}</dd>{% endif %}
+</dl>
+
+<h3>Tags</h3>
+{% if resource.row.missing_tags | length > 0 %}
+<p class="notice error">Missing required: {{ resource.row.missing_tags | join(sep=", ") }}</p>
+{% endif %}
+{% if resource.tags | length > 0 %}
+<table>
+  <tbody>{% for tag in resource.tags %}<tr><th scope="row">{{ tag.key }}</th><td>{{ tag.value }}</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<p><small>No tags.</small></p>{% endif %}
+
+<h3>Configuration</h3>
+<pre class="metadata"><code>{{ resource.metadata }}</code></pre>
+
+<h3>History</h3>
+<ol class="history">
+  {% for entry in resource.history %}
+  <li>
+    <strong>{{ entry.kind }}</strong> <small>{{ entry.at }}</small>
+    {% if entry.changes | length > 0 %}
+    <ul>
+      {% for c in entry.changes %}
+      <li><code>{{ c.field }}</code>:
+        {% if c.before %}<del>{{ c.before }}</del>{% else %}<em>unset</em>{% endif %}
+        →
+        {% if c.after %}<ins>{{ c.after }}</ins>{% else %}<em>unset</em>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>

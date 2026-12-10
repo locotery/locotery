@@ -1,0 +1,52 @@
+{% if compliance %}
+<details class="compliance" {% if compliance.percent < 100 %}open{% endif %}>
+  <summary>
+    Tag compliance: <strong>{{ compliance.percent }}%</strong>
+    ({{ compliance.compliant }} of {{ compliance.total }} carry {{ required_tags | join(sep=", ") }})
+  </summary>
+  {% if compliance.missing_by_tag | length > 0 %}
+  <ul>
+    {% for item in compliance.missing_by_tag %}<li><code>{{ item.tag }}</code> missing on {{ item.count }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</details>
+{% endif %}
+
+<p class="result-count"><small>{{ total }} resource{% if total != 1 %}s{% endif %}</small></p>
+<figure>
+  <table class="striped">
+    <thead>
+      <tr><th>Resource</th><th>Stack</th><th>Type</th><th>Region</th><th>Tags</th><th>Last seen</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr {% if row.deleted %}class="deleted"{% endif %}>
+        <td>
+          <a href="/inventory/{{ row.id }}" hx-get="/inventory/{{ row.id }}" hx-target="#drawer" hx-push-url="false">{{ row.name }}</a>
+          {% if row.deleted %}<span class="badge">deleted</span>{% endif %}<br>
+          <small class="arn">{{ row.arn }}</small>
+        </td>
+        <td><span class="stack-dot" style="background: {{ row.stack_color }}"></span>{{ row.stack }}</td>
+        <td>{{ row.service }} / {{ row.resource_type }}</td>
+        <td>{{ row.region }}</td>
+        <td>
+          {% if row.missing_tags | length > 0 %}
+          <span class="badge warn" title="Missing: {{ row.missing_tags | join(sep=", ") }}">{{ row.missing_tags | length }} missing</span>
+          {% else %}<span class="badge ok">tagged</span>{% endif %}
+        </td>
+        <td><small>{{ row.last_seen }}</small></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6">No resources match. {% if total == 0 %}Run a sync to collect the inventory.{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+
+{% if pages > 1 %}
+<nav class="pagination" aria-label="Pages">
+  {% if prev_url %}<a href="{{ prev_url }}" hx-get="{{ prev_url }}" hx-target="#inventory-results" hx-push-url="true">‹ Previous</a>{% else %}<span></span>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if next_url %}<a href="{{ next_url }}" hx-get="{{ next_url }}" hx-target="#inventory-results" hx-push-url="true">Next ›</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}

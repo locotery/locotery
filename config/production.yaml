@@ -68,6 +68,15 @@ queue:
   num_workers: <%= get_env(name="QUEUE_WORKERS", default="2") %>
   dangerously_flush: false
 
+# Recurring work is a task, run by `locotery-cli scheduler` (one instance).
+scheduler:
+  output: silent
+  jobs:
+    inventory_sync:
+      run: "inventory:sync trigger:schedule"
+      schedule: "0 15 * * * *"
+      tags: ["inventory"]
+
 # Mailer Configuration.
 mailer:
   # SMTP mailer configuration.
@@ -148,6 +157,13 @@ settings:
       account_id: "<%= get_env(name="PROD_ACCOUNT_ID", default="000000000004") %>"
       color: "#dc2626"
       regions: [eu-central-1, eu-west-1]
+  aws:
+    enabled: true
+    role_name: <%= get_env(name="AWS_INVENTORY_ROLE_NAME", default="InfraInventoryReadOnlyRole") %>
+    external_id: "<%= get_env(name="AWS_INVENTORY_EXTERNAL_ID", default="") %>"
+    sts_region: <%= get_env(name="AWS_STS_REGION", default="eu-central-1") %>
+    max_concurrency: 8
+    required_tags: [Environment, Owner, Application]
   entra:
     enabled: <%= get_env(name="ENTRA_ENABLED", default="true") %>
     tenant_id: "<%= get_env(name="ENTRA_TENANT_ID", default="") %>"

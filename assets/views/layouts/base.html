@@ -18,6 +18,7 @@
         <li><a href="/" class="brand"><strong>Locotery</strong></a></li>
       </ul>
       <ul>
+        <li><a href="/inventory">Inventory</a></li>
         {% if current_user.is_admin %}<li><a href="/admin/users">Users</a></li>{% endif %}
         <li><span class="badge role-{{ current_user.role }}" title="{{ current_user.email }}">{{ current_user.name }} · {{ current_user.role }}</span></li>
         <li>

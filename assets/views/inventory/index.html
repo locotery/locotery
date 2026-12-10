@@ -1,0 +1,10 @@
+{% extends "layouts/base.html" %}
+{% block title %}Inventory · Locotery{% endblock title %}
+{% block content %}
+<h1>Inventory</h1>
+{% include "inventory/_sync.html" %}
+<div id="inventory-main">
+  {% include "inventory/_main.html" %}
+</div>
+<div id="drawer"></div>
+{% endblock content %}

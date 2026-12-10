@@ -32,11 +32,16 @@ pub struct StackView {
     pub color: String,
     pub regions: Vec<String>,
     pub selected: bool,
+    pub resources: i64,
 }
 
 impl StackView {
     #[must_use]
-    pub fn list(settings: &Settings, filter: &StackFilter) -> Vec<Self> {
+    pub fn list(
+        settings: &Settings,
+        filter: &StackFilter,
+        counts: &std::collections::HashMap<String, i64>,
+    ) -> Vec<Self> {
         settings
             .stacks
             .iter()
@@ -46,6 +51,7 @@ impl StackView {
                 color: stack.color.clone(),
                 regions: stack.regions.clone(),
                 selected: matches!(filter, StackFilter::Stack(name) if *name == stack.name),
+                resources: counts.get(&stack.name).copied().unwrap_or(0),
             })
             .collect()
     }

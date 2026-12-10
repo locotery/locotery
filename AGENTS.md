@@ -11,11 +11,12 @@ The product is an AWS Organization inventory, log analytics, security, and cost
 portal for a Ruby on Rails infrastructure spanning four stacks: `backplane`
 (shared tooling, central logs, where Locotery runs), `dev`, `stg`, and `prod`.
 
-**Current state:** milestone 1 is done: SQLite/Postgres, password + Entra ID
-sign-in, RBAC, stack filter, HTMX shell. The AWS features below are **planned**.
-Check the code before assuming a module exists.
+**Current state:** milestones 1 and 2 are done: SQLite/Postgres, password + Entra ID
+sign-in, RBAC, stack filter, HTMX shell, and the AWS inventory (sync, history,
+tag compliance, UI). Log analytics, security and cost are **planned**. Check the
+code before assuming a module exists.
 
-1. **Infrastructure (Phase 1, planned):** inventory of `EC2`, `ECS`, `RDS`,
+1. **Infrastructure (Phase 1, done):** inventory of `EC2`, `ECS`, `RDS`,
    `ElastiCache`, `S3`, `ALB`, `CloudFront`, `IAM`, and others via free
    `Describe*`/`List*` APIs, plus tag compliance and drift snapshots.
 2. **Analytics (Phase 2, planned):** stream ALB and CloudFront `.gz` access logs
@@ -108,9 +109,10 @@ These are hard limits for the planned AWS work:
   * Tera 2 has no `urlencode` filter. Build URLs in the controller.
   * Every page receives `current_user`, set to `null` when signed out.
   * Partials are named `_name.html`.
-* **AWS SDKs (planned):** `aws-config`, `aws-sdk-sts`, `aws-sdk-s3`, and targeted
-  service crates (`ec2`, `ecs`, `rds`, `elasticache`, `elasticloadbalancingv2`,
-  `cloudfront`, `iam`, `costexplorer`). Add each crate when the feature needs it.
+* **AWS SDKs:** `aws-config` plus `sts`, `ec2`, `ecs`, `rds`, `elasticache`,
+  `elasticloadbalancingv2`, `cloudfront`, `s3`, `iam`. Each is built with
+  `default-features = false` and `rustls`. Add `costexplorer` etc. only when the
+  feature needs it.
 
 ## Repository layout
 
@@ -132,6 +134,7 @@ These are hard limits for the planned AWS work:
 │   ├── mailers/                # password reset
 │   ├── models/                 # SeaORM entities and domain logic (users, Role)
 │   ├── services/auth/          # Entra OIDC client, safe_return_to
+│   ├── services/aws/           # access (assume role), collector trait, collectors/, inventory (sync)
 │   ├── settings.rs             # typed `settings:` block
 │   ├── tasks/                  # user:create, user:role, user:delete
 │   ├── views/                  # template view models (never pass entities)
@@ -139,7 +142,7 @@ These are hard limits for the planned AWS work:
 └── tests/                      # requests/, models/, tasks/, views/
 ```
 
-Planned: `src/services/aws/` (STS provider, collectors, S3 `.gz` parser).
+Planned: an S3 `.gz` log parser in `src/services/aws/` (M3).
 
 ## Coding conventions
 
@@ -171,7 +174,44 @@ Planned: `src/services/aws/` (STS provider, collectors, S3 `.gz` parser).
 5. **Signed-out HTMX calls** get `401` with `HX-Redirect: /login`, not a 303 that
    HTMX would swap into the page.
 
-### AWS access and log ingestion (planned)
+### Inventory (done)
+
+* **One scope per collector, account and region.** `inventory::plan` builds the
+  scopes: regional services once per configured region, global ones (`s3`,
+  `iam`, `cloudfront`) once per account. Scopes run concurrently, bounded by
+  `settings.aws.max_concurrency`; each is applied in its own transaction.
+* **A failed scope is never applied.** `Resources::apply_scan` deletes whatever a
+  listing did not contain, so applying a partial listing would delete real
+  resources. A failing scope is recorded on the run (`partial` or `failed`) and
+  its rows are left as they were. Never call `apply_scan` with an incomplete
+  result.
+* **Change detection:** the fingerprint is a SHA-256 over canonical (key-sorted)
+  JSON of name, tags and metadata. An unchanged resource gets no snapshot and no
+  row rewrite, only a bulk `last_seen_at` stamp. A change, a restore or a delete
+  appends a `resource_snapshots` row. Deletes are soft (`deleted_at`).
+* **One sync at a time**, enforced by the unique `sync_runs.active_guard` column
+  (a constant while queued or running, NULL after). A run older than an hour is
+  presumed dead and failed on the next start.
+* **Adding a service:** write a `Collector` in `src/services/aws/collectors/`
+  with pure `fn(&SdkType, ...) -> Option<NewResource>` mappers and unit tests that
+  build SDK types with their builders, then add it to `collectors::all()`. Set
+  `is_global()` for global services, and put the real region in
+  `NewResource.region`.
+* **Triggering:** the admin button queues `InventorySync` (worker); the
+  `inventory:sync` task runs one inline and is what the `scheduler:` entry calls
+  (production, hourly at :15). `settings.aws.enabled: false` makes a sync fail at
+  once without calling AWS; `config/test.yaml` sets it so tests never reach AWS.
+* **Tag compliance** reads `settings.aws.required_tags`. An empty tag value counts
+  as missing. Tag filters are evaluated in Rust (portable JSON), after the SQL
+  filters.
+* **Inventory UI:** one `/inventory` endpoint renders a full page, `_main.html`
+  (HX-Target `inventory-main`, used by the stack switcher) or `_results.html`
+  (HX-Target `inventory-results`, used by the filters and paging). The sync panel
+  polls `/inventory/sync/{id}` every 2s while active, and the response that sees
+  it finish sends `HX-Trigger: inventory-synced` to refresh the table.
+* Tera 2 does not allow tuple indexing (`item.0`); view models use named fields.
+
+### AWS access and log ingestion
 
 1. **No static keys.** Never hardcode or store `AWS_ACCESS_KEY_ID` or
    `AWS_SECRET_ACCESS_KEY`. Locotery runs in `backplane` with an IAM task or pod
@@ -189,6 +229,9 @@ Planned: `src/services/aws/` (STS provider, collectors, S3 `.gz` parser).
 
 ### Data model
 
+* **`resources`, `resource_snapshots`, `sync_runs` (present):** as below. The
+  `resources` columns `arn` (unique), `stack`, `service`, `resource_type`,
+  `deleted_at` and the `(account_id, region, service)` scope are indexed.
 * **`users` (present):** `pid`, `email` (unique, lowercase), `username` (optional,
   unique, lowercase), `name`, `password_hash` (`None` for SSO-only), `role`,
   `entra_oid` (unique), `entra_tid`, `reset_token`/`reset_sent_at`,
@@ -199,7 +242,7 @@ Planned: `src/services/aws/` (STS provider, collectors, S3 `.gz` parser).
     disabled accounts.
   * The tenant (`tid`) is checked against `settings.entra.tenant_id` on every
     callback.
-* **`resources` (planned):** `id`, `arn` (unique), `account_id`, `stack`, `region`,
+* **`resources`:** `id`, `arn` (unique), `account_id`, `stack`, `region`,
   `service`, `resource_type`, `name`, `tags` (`Json`), `metadata` (`Json`),
   `metadata_hash`, `last_seen_at`, `deleted_at` (`Option`). Index `arn`, `stack`,
   `service`, and `resource_type` so later security and cost records join cleanly.
@@ -210,6 +253,7 @@ Planned: `src/services/aws/` (STS provider, collectors, S3 `.gz` parser).
 * Create the first admin:
   `cargo loco task user:create email:you@example.com name:You password:... role:admin`
 * Change role or access: `cargo loco task user:role email:... role:admin active:false`
+* Sync the inventory now: `cargo loco task inventory:sync`
 * Generate SeaORM entities: `cargo loco db entities`
 * Start the web server: `cargo loco start`
 * Start the background worker: `cargo loco start --worker`

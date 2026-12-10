@@ -1,0 +1,6 @@
+{% extends "layouts/base.html" %}
+{% block title %}{{ resource.row.name }} · Locotery{% endblock title %}
+{% block content %}
+<p><a href="/inventory?stack={{ resource.row.stack }}">‹ Inventory</a></p>
+{% include "inventory/_detail.html" %}
+{% endblock content %}

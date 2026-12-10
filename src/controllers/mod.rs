@@ -7,3 +7,5 @@ pub mod passwords;
 pub mod dashboard;
 
 pub mod admin_users;
+
+pub mod inventory;

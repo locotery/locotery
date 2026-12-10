@@ -1,0 +1,82 @@
+use std::collections::BTreeMap;
+
+use aws_config::{
+    meta::region::RegionProviderChain, sts::AssumeRoleProvider, BehaviorVersion, Region, SdkConfig,
+};
+use aws_credential_types::provider::SharedCredentialsProvider;
+
+use crate::settings::{AwsConfig, StackConfig};
+
+/// Credentials for one account.
+///
+/// This is the read-only role assumed from the runtime identity (the backplane
+/// task role, or a local profile in development). The provider caches and refreshes the temporary credentials, and is shared
+/// by every region of the account.
+#[derive(Clone)]
+pub struct AccountAccess {
+    pub stack: String,
+    pub account_id: String,
+    pub regions: Vec<String>,
+    credentials: SharedCredentialsProvider,
+}
+
+#[must_use]
+pub fn role_arn(account_id: &str, role_name: &str) -> String {
+    format!("arn:aws:iam::{account_id}:role/{role_name}")
+}
+
+impl AccountAccess {
+    /// Builds the (lazy) assume-role provider; nothing is called until the
+    /// first request.
+    pub async fn assume(base: &SdkConfig, aws: &AwsConfig, stack: &StackConfig) -> Self {
+        let mut provider = AssumeRoleProvider::builder(role_arn(&stack.account_id, &aws.role_name))
+            .session_name("locotery-inventory")
+            .region(Region::new(aws.sts_region.clone()));
+        if let Some(external_id) = aws.external_id.as_deref().filter(|e| !e.trim().is_empty()) {
+            provider = provider.external_id(external_id.trim());
+        }
+        let provider = provider.configure(base).build().await;
+        Self {
+            stack: stack.name.clone(),
+            account_id: stack.account_id.clone(),
+            regions: stack.regions.clone(),
+            credentials: SharedCredentialsProvider::new(provider),
+        }
+    }
+
+    #[must_use]
+    pub fn sdk_config(&self, base: &SdkConfig, region: &str) -> SdkConfig {
+        base.to_builder()
+            .region(Region::new(region.to_string()))
+            .credentials_provider(self.credentials.clone())
+            .build()
+    }
+}
+
+/// The runtime identity's configuration: the default credential chain.
+pub async fn base_config(fallback_region: &str) -> SdkConfig {
+    let region =
+        RegionProviderChain::default_provider().or_else(Region::new(fallback_region.to_string()));
+    aws_config::defaults(BehaviorVersion::latest())
+        .region(region)
+        .load()
+        .await
+}
+
+#[must_use]
+pub fn by_stack(accesses: &[AccountAccess]) -> BTreeMap<&str, &AccountAccess> {
+    accesses.iter().map(|a| (a.stack.as_str(), a)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::role_arn;
+
+    #[test]
+    fn role_arn_targets_the_account() {
+        assert_eq!(
+            role_arn("123456789012", "InfraInventoryReadOnlyRole"),
+            "arn:aws:iam::123456789012:role/InfraInventoryReadOnlyRole"
+        );
+    }
+}
