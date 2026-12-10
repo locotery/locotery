@@ -372,17 +372,17 @@ impl Model {
         })
     }
 
-    /// Counts for the filter dropdowns, within the stack filter.
+    /// Counts for the filter dropdowns.
+    ///
+    /// Each dropdown counts under every active filter except its own, so
+    /// choosing a region narrows the service and type counts while the region
+    /// list still shows every region.
     ///
     /// # Errors
     ///
     /// On a DB error.
-    pub async fn facets(db: &DatabaseConnection, stack: Option<&str>) -> ModelResult<Facets> {
-        let scope = Filter {
-            stack: stack.map(ToString::to_string),
-            ..Filter::default()
-        };
-        let count_by = |column: resources::Column| {
+    pub async fn facets(db: &DatabaseConnection, filter: &Filter) -> ModelResult<Facets> {
+        let count_by = |column: resources::Column, scope: Filter| async move {
             Entity::find()
                 .select_only()
                 .column(column)
@@ -392,11 +392,33 @@ impl Model {
                 .order_by_asc(column)
                 .into_tuple::<(String, i64)>()
                 .all(db)
+                .await
         };
         Ok(Facets {
-            services: count_by(resources::Column::Service).await?,
-            regions: count_by(resources::Column::Region).await?,
-            resource_types: count_by(resources::Column::ResourceType).await?,
+            services: count_by(
+                resources::Column::Service,
+                Filter {
+                    service: None,
+                    ..filter.clone()
+                },
+            )
+            .await?,
+            regions: count_by(
+                resources::Column::Region,
+                Filter {
+                    region: None,
+                    ..filter.clone()
+                },
+            )
+            .await?,
+            resource_types: count_by(
+                resources::Column::ResourceType,
+                Filter {
+                    resource_type: None,
+                    ..filter.clone()
+                },
+            )
+            .await?,
         })
     }
 

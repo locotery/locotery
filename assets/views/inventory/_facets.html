@@ -1,0 +1,12 @@
+<select name="service" aria-label="Service">
+  <option value="">All services</option>
+  {% for o in services %}<option value="{{ o.value }}" {% if o.selected %}selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}
+</select>
+<select name="type" aria-label="Resource type">
+  <option value="">All types</option>
+  {% for o in types %}<option value="{{ o.value }}" {% if o.selected %}selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}
+</select>
+<select name="region" aria-label="Region">
+  <option value="">All regions</option>
+  {% for o in regions %}<option value="{{ o.value }}" {% if o.selected %}selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}
+</select>
