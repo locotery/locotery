@@ -2,4 +2,7 @@
 
 pub mod prelude;
 
+pub mod resource_snapshots;
+pub mod resources;
+pub mod sync_runs;
 pub mod users;

@@ -13,3 +13,16 @@ document.addEventListener("htmx:responseError", (event) => {
     flash.hidden = false;
   }
 });
+
+const closeDrawer = () => {
+  const drawer = document.getElementById("drawer");
+  if (drawer) drawer.innerHTML = "";
+};
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-close-drawer]")) closeDrawer();
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeDrawer();
+});

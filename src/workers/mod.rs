@@ -1,1 +1,1 @@
-pub mod downloader;
+pub mod inventory_sync;

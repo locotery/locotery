@@ -6,8 +6,14 @@
     <header><span class="stack-dot" style="background: {{ stack.color }}"></span><strong>{{ stack.name }}</strong></header>
     <p>Account <code>{{ stack.account_id }}</code></p>
     <p>Regions: {% for region in stack.regions %}<code>{{ region }}</code> {% endfor %}</p>
-    <footer><small>Inventory sync arrives in M2.</small></footer>
+    <footer>
+      <a href="/inventory?stack={{ stack.name }}"><strong>{{ stack.resources }}</strong> resource{% if stack.resources != 1 %}s{% endif %}</a>
+    </footer>
   </article>
   {% endif %}
   {% endfor %}
 </section>
+{% if sync %}
+<p><small>Last sync: <span class="badge sync-{{ sync.status }}">{{ sync.status }}</span>
+{% if sync.finished %}{{ sync.finished }}{% else %}in progress{% endif %}</small></p>
+{% endif %}

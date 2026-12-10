@@ -14,6 +14,58 @@ pub struct Settings {
     pub stacks: Vec<StackConfig>,
     #[serde(default)]
     pub entra: Option<EntraConfig>,
+    #[serde(default)]
+    pub aws: AwsConfig,
+}
+
+/// How Locotery reaches each account: it runs in `backplane` with an IAM task
+/// role and assumes this read-only role in every account, including its own.
+#[derive(Debug, Clone, Deserialize)]
+pub struct AwsConfig {
+    /// When false, a sync fails at once instead of calling AWS. Tests and
+    /// credential-less local development use this.
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
+    #[serde(default = "default_role_name")]
+    pub role_name: String,
+    #[serde(default)]
+    pub external_id: Option<String>,
+    #[serde(default = "default_sts_region")]
+    pub sts_region: String,
+    #[serde(default = "default_max_concurrency")]
+    pub max_concurrency: usize,
+    /// Tag keys every inventoried resource should carry.
+    #[serde(default)]
+    pub required_tags: Vec<String>,
+}
+
+const fn default_enabled() -> bool {
+    true
+}
+
+fn default_role_name() -> String {
+    "InfraInventoryReadOnlyRole".to_string()
+}
+
+fn default_sts_region() -> String {
+    "eu-central-1".to_string()
+}
+
+const fn default_max_concurrency() -> usize {
+    8
+}
+
+impl Default for AwsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: default_enabled(),
+            role_name: default_role_name(),
+            external_id: None,
+            sts_region: default_sts_region(),
+            max_concurrency: default_max_concurrency(),
+            required_tags: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -99,6 +151,23 @@ impl Settings {
                 )));
             }
         }
+        if self.aws.max_concurrency == 0 {
+            return Err(Error::string(
+                "settings.aws.max_concurrency must be at least 1",
+            ));
+        }
+        if self.aws.role_name.trim().is_empty() {
+            return Err(Error::string("settings.aws.role_name must not be empty"));
+        }
+        for stack in &self.stacks {
+            if stack.account_id.len() != 12 || !stack.account_id.chars().all(|c| c.is_ascii_digit())
+            {
+                return Err(Error::string(&format!(
+                    "settings.stacks: `{}` account_id must be 12 digits",
+                    stack.name
+                )));
+            }
+        }
         if let Some(entra) = self.enabled_entra() {
             let blank = [
                 ("tenant_id", &entra.tenant_id),
@@ -155,6 +224,7 @@ mod tests {
         Settings {
             stacks,
             entra: None,
+            aws: AwsConfig::default(),
         }
     }
 

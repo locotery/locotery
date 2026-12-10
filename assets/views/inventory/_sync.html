@@ -1,0 +1,40 @@
+<section id="sync-status" class="sync"
+  {% if sync and sync.active %}hx-get="/inventory/sync/{{ sync.id }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+  <div class="sync-head">
+    {% if sync %}
+    <span class="badge sync-{{ sync.status }}">{{ sync.status }}</span>
+    <small>
+      {% if sync.active %}
+        started {{ sync.started }}
+      {% else %}
+        finished {{ sync.finished }} ({{ sync.trigger }}):
+        {{ sync.resources_seen }} seen, {{ sync.created }} new, {{ sync.changed }} changed, {{ sync.deleted }} gone
+      {% endif %}
+    </small>
+    {% else %}
+    <small>No sync has run yet.</small>
+    {% endif %}
+    {% if is_admin %}
+    <button class="outline" hx-post="/inventory/sync" hx-target="#sync-status" hx-swap="outerHTML"
+            {% if sync and sync.active %}disabled{% endif %}>Sync now</button>
+    {% endif %}
+  </div>
+  {% if sync and sync.active %}
+    {% if sync.scopes_total > 0 %}
+    <progress value="{{ sync.scopes_done }}" max="{{ sync.scopes_total }}"></progress>
+    <small>{{ sync.scopes_done }} of {{ sync.scopes_total }} scopes, {{ sync.resources_seen }} resources so far</small>
+    {% else %}
+    <progress></progress>
+    {% endif %}
+  {% endif %}
+  {% if sync and sync.error_count > 0 %}
+  <details class="sync-errors">
+    <summary>{{ sync.error_count }} scope{% if sync.error_count != 1 %}s{% endif %} failed; their resources were left as they were</summary>
+    <ul>
+      {% for e in sync.errors %}<li><code>{{ e.scope }}</code>: {{ e.message }}</li>{% endfor %}
+      {% if sync.more_errors > 0 %}<li>… and {{ sync.more_errors }} more</li>{% endif %}
+    </ul>
+  </details>
+  {% endif %}
+</section>

@@ -1,0 +1,15 @@
+target
+.git
+.github
+.claude
+.agents
+.cargo
+tests
+examples
+*.sqlite
+*.sqlite-*
+Dockerfile
+.dockerignore
+AGENTS.md
+CLAUDE.md
+README.md

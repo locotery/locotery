@@ -131,6 +131,13 @@ settings:
       account_id: "<%= get_env(name="PROD_ACCOUNT_ID", default="000000000004") %>"
       color: "#dc2626"
       regions: [eu-central-1, eu-west-1]
+  aws:
+    enabled: <%= get_env(name="AWS_INVENTORY_ENABLED", default="true") %>
+    role_name: <%= get_env(name="AWS_INVENTORY_ROLE_NAME", default="InfraInventoryReadOnlyRole") %>
+    external_id: "<%= get_env(name="AWS_INVENTORY_EXTERNAL_ID", default="") %>"
+    sts_region: <%= get_env(name="AWS_STS_REGION", default="eu-central-1") %>
+    max_concurrency: 8
+    required_tags: [Environment, Owner, Application]
   entra:
     enabled: <%= get_env(name="ENTRA_ENABLED", default="false") %>
     tenant_id: "<%= get_env(name="ENTRA_TENANT_ID", default="") %>"

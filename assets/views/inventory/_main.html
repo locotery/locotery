@@ -1,0 +1,36 @@
+<nav class="stack-switcher" aria-label="Stack filter">
+  {% for link in stack_links %}
+  <a href="{{ link.url }}" hx-get="{{ link.url }}" hx-target="#inventory-main" hx-push-url="true"
+     {% if link.selected %}aria-current="page"{% endif %}>
+    {% if link.color %}<span class="stack-dot" style="background: {{ link.color }}"></span>{% endif %}{{ link.name }}
+  </a>
+  {% endfor %}
+</nav>
+
+<form id="filters" class="filters" action="/inventory" method="get"
+      hx-get="/inventory" hx-target="#inventory-results" hx-push-url="true" hx-sync="this:replace"
+      hx-trigger="input delay:300ms from:find input[type=search], input delay:300ms from:find input[name=tag], change from:find select, change from:find input[type=checkbox]">
+  <input type="hidden" name="stack" value="{{ stack_filter }}">
+  <input type="search" name="q" value="{{ params.q }}" placeholder="Search name or ARN" aria-label="Search name or ARN">
+  <select name="service" aria-label="Service">
+    <option value="">All services</option>
+    {% for o in services %}<option value="{{ o.value }}" {% if o.selected %}selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}
+  </select>
+  <select name="type" aria-label="Resource type">
+    <option value="">All types</option>
+    {% for o in types %}<option value="{{ o.value }}" {% if o.selected %}selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}
+  </select>
+  <select name="region" aria-label="Region">
+    <option value="">All regions</option>
+    {% for o in regions %}<option value="{{ o.value }}" {% if o.selected %}selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}
+  </select>
+  <input type="text" name="tag" value="{{ params.tag }}" placeholder="Tag or Tag:value" aria-label="Tag filter">
+  <label><input type="checkbox" name="tags" value="missing" {% if params.missing_tags %}checked{% endif %}> Missing required tags</label>
+  <label><input type="checkbox" name="deleted" value="1" {% if params.deleted %}checked{% endif %}> Show deleted</label>
+  <noscript><button type="submit">Filter</button></noscript>
+</form>
+
+<div id="inventory-results" hx-get="/inventory" hx-trigger="inventory-synced from:body"
+     hx-include="#filters" hx-target="this" hx-push-url="false">
+  {% include "inventory/_results.html" %}
+</div>

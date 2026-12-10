@@ -4,3 +4,5 @@ mod entra;
 mod passwords;
 mod prepare_data;
 mod sessions;
+
+pub mod inventory;
