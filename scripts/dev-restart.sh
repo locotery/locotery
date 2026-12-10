@@ -44,7 +44,7 @@ start_server() {
     PORT="$port" \
     AWS_PROFILE="${AWS_PROFILE:-map-bp}" \
     AWS_REGION="${AWS_REGION:-eu-central-1}" \
-    DATABASE_URL="${DATABASE_URL:-sqlite://locotery_development.sqlite?mode=rwc}" \
+    DATABASE_URL="${DATABASE_URL:-sqlite://.dev/locotery_development.sqlite?mode=rwc}" \
     SESSION_SECRET="$(cat "$secret_file")" \
     nohup "$binary" start >"$log_file" 2>&1 &
   echo $! >"$pid_file"
