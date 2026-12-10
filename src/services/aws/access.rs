@@ -5,7 +5,7 @@ use aws_config::{
 };
 use aws_credential_types::provider::SharedCredentialsProvider;
 
-use crate::settings::{AwsConfig, StackConfig};
+use crate::{models::accounts, settings::AwsConfig};
 
 /// Credentials for one account.
 ///
@@ -25,22 +25,29 @@ pub fn role_arn(account_id: &str, role_name: &str) -> String {
     format!("arn:aws:iam::{account_id}:role/{role_name}")
 }
 
+/// The lazy assume-role provider for `account_id`; nothing is called until the
+/// first request.
+pub async fn assumed_credentials(
+    base: &SdkConfig,
+    aws: &AwsConfig,
+    account_id: &str,
+) -> SharedCredentialsProvider {
+    let mut provider = AssumeRoleProvider::builder(role_arn(account_id, &aws.role_name))
+        .session_name("locotery-inventory")
+        .region(Region::new(aws.sts_region.clone()));
+    if let Some(external_id) = aws.external_id.as_deref().filter(|e| !e.trim().is_empty()) {
+        provider = provider.external_id(external_id.trim());
+    }
+    SharedCredentialsProvider::new(provider.configure(base).build().await)
+}
+
 impl AccountAccess {
-    /// Builds the (lazy) assume-role provider; nothing is called until the
-    /// first request.
-    pub async fn assume(base: &SdkConfig, aws: &AwsConfig, stack: &StackConfig) -> Self {
-        let mut provider = AssumeRoleProvider::builder(role_arn(&stack.account_id, &aws.role_name))
-            .session_name("locotery-inventory")
-            .region(Region::new(aws.sts_region.clone()));
-        if let Some(external_id) = aws.external_id.as_deref().filter(|e| !e.trim().is_empty()) {
-            provider = provider.external_id(external_id.trim());
-        }
-        let provider = provider.configure(base).build().await;
+    pub async fn assume(base: &SdkConfig, aws: &AwsConfig, account: &accounts::Model) -> Self {
         Self {
-            stack: stack.name.clone(),
-            account_id: stack.account_id.clone(),
-            regions: stack.regions.clone(),
-            credentials: SharedCredentialsProvider::new(provider),
+            stack: account.name.clone(),
+            account_id: account.account_id.clone(),
+            regions: account.region_list(),
+            credentials: assumed_credentials(base, aws, &account.account_id).await,
         }
     }
 

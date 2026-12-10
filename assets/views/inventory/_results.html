@@ -37,7 +37,14 @@
         <td><small>{{ row.last_seen }}</small></td>
       </tr>
       {% else %}
-      <tr><td colspan="6">No resources match. {% if total == 0 %}Run a sync to collect the inventory.{% endif %}</td></tr>
+      <tr><td colspan="6">
+        {% if not has_accounts %}
+          No AWS accounts are set up yet.
+          {% if is_admin %}<a href="/admin/accounts">Add an AWS account</a> to start the inventory.{% else %}Ask an admin to add one.{% endif %}
+        {% else %}
+          No resources match. {% if total == 0 %}Run a sync to collect the inventory.{% endif %}
+        {% endif %}
+      </td></tr>
       {% endfor %}
     </tbody>
   </table>

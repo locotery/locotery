@@ -83,10 +83,16 @@ These are hard limits for the planned AWS work:
   plus a `start --worker` process; there is no Redis. Recurring work is a Task plus
   a `scheduler:` entry. Planned uses are AWS polling, S3 log ingestion, and rule
   evaluation.
-* **Settings:** the `settings:` block in `config/*.yaml` holds the stacks (name,
-  account ID, colour, regions) and Entra config. It is parsed and validated at
-  boot into `crate::settings::Settings`, which lives in `ctx.shared_store`. Read
-  it with `Settings::from_context(&ctx)`.
+* **Settings:** the `settings:` block in `config/*.yaml` holds the AWS access
+  settings (role name, external ID, default regions, required tags) and Entra
+  config. It is parsed and validated at boot into `crate::settings::Settings`,
+  which lives in `ctx.shared_store`. Read it with `Settings::from_context(&ctx)`.
+* **AWS accounts are data, not config.** They live in the `accounts` table (name,
+  12-digit account ID, colour, regions, enabled) and **start empty**. Never
+  hardcode account IDs or stack names. A stack name is an account's slugified
+  name; `resources.stack` stores it, and renaming an account relabels its
+  resources in one transaction. Read accounts with `accounts::Model::list_all`
+  / `list_enabled`.
 * **Auth:** Loco server-side sessions (`auth_session`, `store: database`), so
   sign-out and disabling a user revoke access at once. Both sign-in paths end in
   `session.renew().set_user_id(pid)`:
@@ -126,7 +132,7 @@ These are hard limits for the planned AWS work:
 ├── migration/                  # SeaORM migrations (SQLite and Postgres compatible)
 ├── src/
 │   ├── app.rs                  # Loco Hooks, initializers, worker registration
-│   ├── controllers/            # sessions, entra, passwords, dashboard, admin_users
+│   ├── controllers/            # sessions, entra, passwords, dashboard, inventory, admin_users, admin_accounts
 │   ├── dtos/                   # JSON DTOs (unused by the HTML UI)
 │   ├── extractors/             # HxRequest, RequireAdmin, StackFilter
 │   ├── fixtures/               # YAML seed data (admin@ / viewer@example.com)
@@ -134,7 +140,7 @@ These are hard limits for the planned AWS work:
 │   ├── mailers/                # password reset
 │   ├── models/                 # SeaORM entities and domain logic (users, Role)
 │   ├── services/auth/          # Entra OIDC client, safe_return_to
-│   ├── services/aws/           # access (assume role), collector trait, collectors/, inventory (sync)
+│   ├── services/aws/           # access (assume role), collector trait, collectors/, inventory (sync), discovery (account name lookup)
 │   ├── settings.rs             # typed `settings:` block
 │   ├── tasks/                  # user:create, user:role, user:delete
 │   ├── views/                  # template view models (never pass entities)
@@ -200,7 +206,7 @@ Planned: an S3 `.gz` log parser in `src/services/aws/` (M3).
 * **Triggering:** the admin button queues `InventorySync` (worker); the
   `inventory:sync` task runs one inline and is what the `scheduler:` entry calls
   (production, hourly at :15). `settings.aws.enabled: false` makes a sync fail at
-  once without calling AWS; `config/test.yaml` sets it so tests never reach AWS.
+  once without calling AWS; `config/test.yaml` sets it so tests never reach AWS (lookup included).
 * **Tag compliance** reads `settings.aws.required_tags`. An empty tag value counts
   as missing. Tag filters are evaluated in Rust (portable JSON), after the SQL
   filters.
@@ -210,6 +216,23 @@ Planned: an S3 `.gz` log parser in `src/services/aws/` (M3).
   polls `/inventory/sync/{id}` every 2s while active, and the response that sees
   it finish sends `HX-Trigger: inventory-synced` to refresh the table.
 * Tera 2 does not allow tuple indexing (`item.0`); view models use named fields.
+
+### Accounts admin (done)
+
+* `/admin/accounts` (admin only): add, edit, pause (`enabled = false`: not
+  synced, inventory kept), remove (deletes the account's resources and history).
+  Every action returns one `#accounts-panel` fragment for HTMX, or the whole page
+  without it.
+* Validation lives on `accounts::Model` (12 digits, slug name, region shape,
+  unique name and ID, `all` reserved); the controller maps `Invalid` to a message
+  and 422. Add `Invalid` variants rather than checking in handlers.
+* **Name lookup** (`services/aws/discovery.rs`): Organizations `DescribeAccount`
+  first, then the account alias via the assumed inventory role (which also proves
+  the role works). Both are optional and failures are reported as notes, never as
+  errors. A lookup never saves.
+* A sync with no enabled accounts is refused, and `plan()` skips disabled ones.
+* Tests seed accounts with `seed_accounts` in `tests/requests/prepare_data.rs`;
+  an empty install is the default state.
 
 ### AWS access and log ingestion
 

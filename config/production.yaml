@@ -139,28 +139,13 @@ auth:
     remember_for: 1209600
 
 # Locotery settings, read into `crate::settings::Settings` at boot.
+# AWS accounts are not configured here: admins add them under Accounts.
 settings:
-  stacks:
-    - name: backplane
-      account_id: "<%= get_env(name="BACKPLANE_ACCOUNT_ID", default="000000000001") %>"
-      color: "#6b7280"
-      regions: [eu-central-1]
-    - name: dev
-      account_id: "<%= get_env(name="DEV_ACCOUNT_ID", default="000000000002") %>"
-      color: "#16a34a"
-      regions: [eu-central-1]
-    - name: stg
-      account_id: "<%= get_env(name="STG_ACCOUNT_ID", default="000000000003") %>"
-      color: "#d97706"
-      regions: [eu-central-1]
-    - name: prod
-      account_id: "<%= get_env(name="PROD_ACCOUNT_ID", default="000000000004") %>"
-      color: "#dc2626"
-      regions: [eu-central-1, eu-west-1]
   aws:
     enabled: true
     role_name: <%= get_env(name="AWS_INVENTORY_ROLE_NAME", default="InfraInventoryReadOnlyRole") %>
     external_id: "<%= get_env(name="AWS_INVENTORY_EXTERNAL_ID", default="") %>"
+    default_regions: [eu-central-1]
     sts_region: <%= get_env(name="AWS_STS_REGION", default="eu-central-1") %>
     max_concurrency: 8
     required_tags: [Environment, Owner, Application]

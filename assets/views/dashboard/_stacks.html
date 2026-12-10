@@ -1,3 +1,14 @@
+{% if stacks | length == 0 %}
+<article>
+  <header><strong>No AWS accounts yet</strong></header>
+  {% if is_admin %}
+  <p>Add the accounts Locotery should inventory.</p>
+  <a role="button" href="/admin/accounts">Add an account</a>
+  {% else %}
+  <p>An admin needs to add the AWS accounts before there is anything to show.</p>
+  {% endif %}
+</article>
+{% else %}
 {% include "shared/_stack_switcher.html" %}
 <section class="stack-grid">
   {% for stack in stacks %}
@@ -13,6 +24,7 @@
   {% endif %}
   {% endfor %}
 </section>
+{% endif %}
 {% if sync %}
 <p><small>Last sync: <span class="badge sync-{{ sync.status }}">{{ sync.status }}</span>
 {% if sync.finished %}{{ sync.finished }}{% else %}in progress{% endif %}</small></p>

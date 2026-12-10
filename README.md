@@ -22,7 +22,6 @@ Password reset mail goes to SMTP on `localhost:1025`, for example
 | `DATABASE_URL` | Postgres; also backs the job queue |
 | `SESSION_SECRET` | signs session and CSRF cookies; boot fails without it (`openssl rand -base64 64`) |
 | `HOST` | public `https://` origin; turns on `Secure` cookies |
-| `BACKPLANE_ACCOUNT_ID`, `DEV_ACCOUNT_ID`, `STG_ACCOUNT_ID`, `PROD_ACCOUNT_ID` | stack → account mapping |
 | `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URL` | Entra ID sign-in (on by default in production; `ENTRA_ENABLED=false` turns it off) |
 | `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP for password reset |
 
@@ -63,12 +62,29 @@ Locotery task role needs permission to assume it. No access keys are stored.
   `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeTags`,
   `cloudfront:ListDistributions`, `cloudfront:ListTagsForResource`,
   `s3:ListAllMyBuckets`, `s3:GetBucketTagging`, `s3:GetBucketPublicAccessBlock`,
-  `iam:ListRoles`, `iam:ListRoleTags`.
+  `iam:ListRoles`, `iam:ListRoleTags`; optionally `iam:ListAccountAliases` for
+  the name lookup.
 - Locotery's own role needs `sts:AssumeRole` on
   `arn:aws:iam::<account>:role/InfraInventoryReadOnlyRole` for each account.
 
-Account IDs, regions and required tags are in the `settings:` block of
-`config/<env>.yaml`. Only the listed regions are scanned. Locally, run with
+**Accounts start empty.** After the first sign-in, an admin opens **Accounts** in
+the menu and adds each AWS account (12-digit ID, a name, and the regions to scan).
+Only the listed regions are scanned. An account can be renamed, have its regions
+changed, be paused (inventory kept) or removed (inventory and history deleted).
+
+**Name lookup.** *Look up name in AWS* fills the name in for you, best effort:
+1. AWS Organizations `DescribeAccount`, using Locotery's own identity. This needs
+   `organizations:DescribeAccount` and only works where that identity can read the
+   organization (the management or a delegated-admin account).
+2. Otherwise the account alias, read through the inventory role with
+   `iam:ListAccountAliases` (add it to the role's policy; the module in
+   maprium/terraform does not grant it by default).
+
+The lookup also checks that the role exists in the account and trusts Locotery.
+It never saves anything, and typing the name by hand always works.
+
+Required tags and the default regions offered for new accounts are in the
+`settings:` block of `config/<env>.yaml`. Locally, run with
 `AWS_PROFILE=<profile>` (the profile's identity must be allowed to assume the
 role) or set `AWS_INVENTORY_ENABLED=false` to use the UI without AWS.
 

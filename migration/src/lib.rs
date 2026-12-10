@@ -6,6 +6,7 @@ mod m20220101_000001_users;
 mod m20261210_122012_resources;
 mod m20261210_122058_sync_runs;
 mod m20261210_122149_resource_snapshots;
+mod m20261210_150258_accounts;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -16,6 +17,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261210_122012_resources::Migration),
             Box::new(m20261210_122058_sync_runs::Migration),
             Box::new(m20261210_122149_resource_snapshots::Migration),
+            Box::new(m20261210_150258_accounts::Migration),
             // inject-above (do not remove this comment)
         ]
     }

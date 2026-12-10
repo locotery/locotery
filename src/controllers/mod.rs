@@ -9,3 +9,5 @@ pub mod dashboard;
 pub mod admin_users;
 
 pub mod inventory;
+
+pub mod admin_accounts;

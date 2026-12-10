@@ -1,6 +1,9 @@
 use serde::Serialize;
 
-use crate::{extractors::StackFilter, models::users, settings::Settings};
+use crate::{
+    extractors::StackFilter,
+    models::{accounts, users},
+};
 
 /// What every signed-in page knows about the viewer. Never the entity itself:
 /// that would put the password hash in the template context.
@@ -31,6 +34,7 @@ pub struct StackView {
     pub account_id: String,
     pub color: String,
     pub regions: Vec<String>,
+    pub enabled: bool,
     pub selected: bool,
     pub resources: i64,
 }
@@ -38,18 +42,18 @@ pub struct StackView {
 impl StackView {
     #[must_use]
     pub fn list(
-        settings: &Settings,
+        accounts: &[accounts::Model],
         filter: &StackFilter,
         counts: &std::collections::HashMap<String, i64>,
     ) -> Vec<Self> {
-        settings
-            .stacks
+        accounts
             .iter()
             .map(|stack| Self {
                 name: stack.name.clone(),
                 account_id: stack.account_id.clone(),
                 color: stack.color.clone(),
-                regions: stack.regions.clone(),
+                regions: stack.region_list(),
+                enabled: stack.enabled,
                 selected: matches!(filter, StackFilter::Stack(name) if *name == stack.name),
                 resources: counts.get(&stack.name).copied().unwrap_or(0),
             })

@@ -1,8 +1,11 @@
+use std::collections::HashMap;
+
 use serde::Serialize;
 
 use crate::{
     extractors::StackFilter,
     models::{
+        accounts,
         resource_snapshots::{ChangeEntry, FieldChange},
         resources::{self, missing_required_tags, Model},
         sync_runs,
@@ -42,15 +45,16 @@ pub struct ResourceRowView {
 
 impl ResourceRowView {
     #[must_use]
-    pub fn new(resource: &Model, settings: &Settings) -> Self {
+    pub fn new(resource: &Model, settings: &Settings, colors: &HashMap<String, String>) -> Self {
         Self {
             id: resource.id,
             name: display_name(resource),
             arn: resource.arn.clone(),
             stack: resource.stack.clone(),
-            stack_color: settings
-                .stack(&resource.stack)
-                .map_or_else(|| "#6b7280".to_string(), |s| s.color.clone()),
+            stack_color: colors
+                .get(&resource.stack)
+                .cloned()
+                .unwrap_or_else(|| "#6b7280".to_string()),
             service: resource.service.clone(),
             resource_type: resource.resource_type.clone(),
             region: resource.region.clone(),
@@ -106,7 +110,12 @@ pub struct ResourceDetailView {
 
 impl ResourceDetailView {
     #[must_use]
-    pub fn new(resource: &Model, history: &[ChangeEntry], settings: &Settings) -> Self {
+    pub fn new(
+        resource: &Model,
+        history: &[ChangeEntry],
+        settings: &Settings,
+        colors: &HashMap<String, String>,
+    ) -> Self {
         let mut tags: Vec<TagView> = resource.tags.as_object().map_or_default(|m| {
             m.iter()
                 .map(|(k, v)| TagView {
@@ -117,7 +126,7 @@ impl ResourceDetailView {
         });
         tags.sort_by(|a, b| a.key.cmp(&b.key));
         Self {
-            row: ResourceRowView::new(resource, settings),
+            row: ResourceRowView::new(resource, settings, colors),
             account_id: resource.account_id.clone(),
             first_seen: utc(resource.first_seen_at),
             deleted_at: resource.deleted_at.map(utc),
@@ -160,7 +169,7 @@ pub struct StackLink {
 impl StackLink {
     #[must_use]
     pub fn list(
-        settings: &Settings,
+        accounts: &[accounts::Model],
         filter: &StackFilter,
         url_for: impl Fn(&str) -> String,
     ) -> Vec<Self> {
@@ -171,7 +180,7 @@ impl StackLink {
             selected: *filter == StackFilter::All,
         };
         std::iter::once(all)
-            .chain(settings.stacks.iter().map(|stack| Self {
+            .chain(accounts.iter().map(|stack| Self {
                 name: stack.name.clone(),
                 color: Some(stack.color.clone()),
                 url: url_for(&stack.name),

@@ -1,0 +1,9 @@
+{% extends "layouts/base.html" %}
+{% block title %}Accounts · Locotery{% endblock title %}
+{% block content %}
+<h1>AWS accounts</h1>
+<p><small>Locotery inventories exactly the accounts listed here. Each needs the read-only role <code>{{ role_name }}</code>, which trusts Locotery's task role.</small></p>
+<div id="accounts-panel">
+  {% include "admin_accounts/_panel.html" %}
+</div>
+{% endblock content %}
