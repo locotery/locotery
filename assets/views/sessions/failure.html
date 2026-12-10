@@ -1,0 +1,9 @@
+{% extends "layouts/base.html" %}
+{% block title %}Sign-in failed · Locotery{% endblock title %}
+{% block content %}
+<article class="auth-card">
+  <header><h2>Sign-in failed</h2></header>
+  <p class="notice error" role="alert">{{ message }}</p>
+  <a role="button" href="/login">Back to sign in</a>
+</article>
+{% endblock content %}

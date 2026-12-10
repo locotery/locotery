@@ -1,0 +1,13 @@
+{% include "shared/_stack_switcher.html" %}
+<section class="stack-grid">
+  {% for stack in stacks %}
+  {% if stack_filter == "all" or stack.selected %}
+  <article>
+    <header><span class="stack-dot" style="background: {{ stack.color }}"></span><strong>{{ stack.name }}</strong></header>
+    <p>Account <code>{{ stack.account_id }}</code></p>
+    <p>Regions: {% for region in stack.regions %}<code>{{ region }}</code> {% endfor %}</p>
+    <footer><small>Inventory sync arrives in M2.</small></footer>
+  </article>
+  {% endif %}
+  {% endfor %}
+</section>

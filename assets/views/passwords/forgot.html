@@ -1,0 +1,20 @@
+{% extends "layouts/base.html" %}
+{% block title %}Reset password · Locotery{% endblock title %}
+{% block content %}
+<article class="auth-card">
+  <header><h2>Reset your password</h2></header>
+  {% if sent %}
+  <p class="notice">If a local account exists for that email, a reset link is on its way. Microsoft Entra ID accounts reset their password with Microsoft.</p>
+  <a href="/login">Back to sign in</a>
+  {% else %}
+  <form method="post" action="/password/forgot">
+    {{ csrf_field() }}
+    <label>Email
+      <input type="email" name="email" autocomplete="email" required autofocus>
+    </label>
+    <button type="submit">Send reset link</button>
+  </form>
+  <footer><a href="/login">Back to sign in</a></footer>
+  {% endif %}
+</article>
+{% endblock content %}

@@ -1,0 +1,28 @@
+{% extends "layouts/base.html" %}
+{% block title %}Sign in · Locotery{% endblock title %}
+{% block content %}
+<article class="auth-card">
+  <header><h2>Sign in to Locotery</h2></header>
+  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if entra_url %}
+  <a role="button" class="contrast" style="width: 100%" href="{{ entra_url }}">Sign in with Microsoft Entra ID</a>
+  <hr>
+  {% endif %}
+
+  <form method="post" action="/login">
+    {{ csrf_field() }}
+    {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+    <label>Email or username
+      <input type="text" name="login" value="{{ login }}" autocomplete="username" required autofocus>
+    </label>
+    <label>Password
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <label><input type="checkbox" name="remember" value="1"> Keep me signed in</label>
+    <button type="submit">Sign in</button>
+  </form>
+  <footer><a href="/password/forgot">Forgot your password?</a></footer>
+</article>
+{% endblock content %}

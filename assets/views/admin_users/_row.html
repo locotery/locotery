@@ -1,0 +1,35 @@
+<tr id="user-{{ user.pid }}">
+  <td>
+    <strong>{{ user.name }}</strong><br>
+    <small>{{ user.email }}{% if user.username %} · {{ user.username }}{% endif %}</small>
+  </td>
+  <td>
+    {% if user.sso_linked %}<span class="badge">Entra ID</span>{% endif %}
+    {% if user.local_password %}<span class="badge">Password</span>{% endif %}
+  </td>
+  <td><small>{{ user.last_sign_in_at | default(value="never") }}</small></td>
+  <td>
+    {% if user.is_self %}
+    <span class="badge role-{{ user.role }}">{{ user.role }}</span>
+    {% else %}
+    <select name="role" aria-label="Role for {{ user.email }}"
+            hx-post="/admin/users/{{ user.pid }}/role" hx-trigger="change"
+            hx-target="#user-{{ user.pid }}" hx-swap="outerHTML">
+      <option value="viewer" {% if user.role == "viewer" %}selected{% endif %}>viewer</option>
+      <option value="admin" {% if user.role == "admin" %}selected{% endif %}>admin</option>
+    </select>
+    {% endif %}
+  </td>
+  <td>
+    {% if user.is_self %}
+    <small>you</small>
+    {% elif user.active %}
+    <button class="secondary outline" hx-post="/admin/users/{{ user.pid }}/active" hx-vals='{"active": "false"}'
+            hx-target="#user-{{ user.pid }}" hx-swap="outerHTML"
+            hx-confirm="Disable {{ user.email }} and sign them out everywhere?">Disable</button>
+    {% else %}
+    <button class="outline" hx-post="/admin/users/{{ user.pid }}/active" hx-vals='{"active": "true"}'
+            hx-target="#user-{{ user.pid }}" hx-swap="outerHTML">Enable</button>
+    {% endif %}
+  </td>
+</tr>
