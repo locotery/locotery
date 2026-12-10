@@ -1,0 +1,12 @@
+<nav class="stack-switcher" aria-label="Stack filter">
+  <a href="{{ path }}?stack=all"
+     hx-get="{{ path }}?stack=all" hx-target="#stack-scoped" hx-push-url="true"
+     {% if stack_filter == "all" %}aria-current="page"{% endif %}>All stacks</a>
+  {% for stack in stacks %}
+  <a href="{{ path }}?stack={{ stack.name }}"
+     hx-get="{{ path }}?stack={{ stack.name }}" hx-target="#stack-scoped" hx-push-url="true"
+     {% if stack.selected %}aria-current="page"{% endif %}>
+    <span class="stack-dot" style="background: {{ stack.color }}"></span>{{ stack.name }}
+  </a>
+  {% endfor %}
+</nav>

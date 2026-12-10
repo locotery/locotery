@@ -1,0 +1,93 @@
+:root {
+  --pico-font-size: 95%;
+}
+
+nav .brand {
+  text-decoration: none;
+}
+
+form.inline {
+  display: inline;
+  margin: 0;
+}
+
+form.inline button {
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  border: 1px solid var(--pico-muted-border-color);
+}
+
+.badge.role-admin {
+  background: #fde68a;
+  color: #78350f;
+}
+
+.stack-dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
+
+.stack-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.stack-switcher a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.stack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.auth-card {
+  max-width: 26rem;
+  margin: 4rem auto;
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-card-sectioning-background-color);
+  border-left: 4px solid var(--pico-primary);
+}
+
+.notice.error {
+  border-left-color: #dc2626;
+}
+
+#flash {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  background: #dc2626;
+  color: #fff;
+  padding: 0.6rem 1rem;
+  border-radius: var(--pico-border-radius);
+}
+
+.htmx-request.htmx-indicator,
+.htmx-request .htmx-indicator {
+  opacity: 1;
+}
+
+.htmx-indicator {
+  opacity: 0;
+  transition: opacity 150ms ease-in;
+}

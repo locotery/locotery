@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Locotery{% endblock title %}</title>
+  {{ csrf_meta_tags() }}
+  <link rel="stylesheet" href="/static/vendor/pico.min.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/vendor/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  {% if current_user %}
+  <header class="container">
+    <nav>
+      <ul>
+        <li><a href="/" class="brand"><strong>Locotery</strong></a></li>
+      </ul>
+      <ul>
+        {% if current_user.is_admin %}<li><a href="/admin/users">Users</a></li>{% endif %}
+        <li><span class="badge role-{{ current_user.role }}" title="{{ current_user.email }}">{{ current_user.name }} · {{ current_user.role }}</span></li>
+        <li>
+          <form method="post" action="/logout" class="inline">
+            {{ csrf_field() }}
+            <button type="submit" class="secondary outline">Sign out</button>
+          </form>
+        </li>
+      </ul>
+    </nav>
+  </header>
+  {% endif %}
+  <main class="container">
+    {% block content %}{% endblock content %}
+  </main>
+  <div id="flash" role="alert" hidden></div>
+</body>
+</html>
