@@ -212,6 +212,54 @@ async fn unknown_stack_is_rejected_and_empty_filters_mean_any() {
 
 #[tokio::test]
 #[serial]
+async fn region_and_type_filters_narrow_the_results() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        seed_inventory(&ctx).await;
+        let east = ScanScope {
+            account_id: "000000000002",
+            stack: "dev",
+            region: Some("us-east-1"),
+            service: "ec2",
+        };
+        resources::Model::apply_scan(
+            &ctx.db,
+            None,
+            east,
+            vec![resource(
+                "000000000002",
+                "us-east-1",
+                "instance",
+                "east-only",
+                &[],
+            )],
+            Utc::now().into(),
+        )
+        .await
+        .unwrap();
+        sign_in_as(&mut request, &ctx, VIEWER_EMAIL).await;
+
+        let by_region = request
+            .get("/inventory?stack=all&region=us-east-1")
+            .add_header("hx-request", "true")
+            .add_header("hx-target", "inventory-results")
+            .await
+            .text();
+        assert!(by_region.contains("1 resource"), "{by_region}");
+        assert!(by_region.contains("east-only") && !by_region.contains("web-05"));
+
+        let by_type = request
+            .get("/inventory?stack=all&type=bucket")
+            .add_header("hx-request", "true")
+            .add_header("hx-target", "inventory-results")
+            .await
+            .text();
+        assert!(by_type.contains("0 resources"), "{by_type}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn detail_renders_as_drawer_or_page_with_history() {
     request::<App, _, _>(|mut request, ctx| async move {
         seed_inventory(&ctx).await;

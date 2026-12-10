@@ -9,7 +9,7 @@
 
 <form id="filters" class="filters" action="/inventory" method="get"
       hx-get="/inventory" hx-target="#inventory-results" hx-push-url="true" hx-sync="this:replace"
-      hx-trigger="input delay:300ms from:find input[type=search], input delay:300ms from:find input[name=tag], change from:find select, change from:find input[type=checkbox]">
+      hx-trigger="input delay:300ms from:find input[type=search], input delay:300ms from:find input[name=tag], change">
   <input type="hidden" name="stack" value="{{ stack_filter }}">
   <input type="search" name="q" value="{{ params.q }}" placeholder="Search name or ARN" aria-label="Search name or ARN">
   <select name="service" aria-label="Service">
