@@ -12,21 +12,20 @@
       hx-trigger="input delay:300ms from:find input[type=search], input delay:300ms from:find input[name=tag], change">
   <input type="hidden" name="stack" value="{{ stack_filter }}">
   <input type="search" name="q" value="{{ params.q }}" placeholder="Search name or ARN" aria-label="Search name or ARN">
-  <select name="service" aria-label="Service">
-    <option value="">All services</option>
-    {% for o in services %}<option value="{{ o.value }}" {% if o.selected %}selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}
-  </select>
-  <select name="type" aria-label="Resource type">
-    <option value="">All types</option>
-    {% for o in types %}<option value="{{ o.value }}" {% if o.selected %}selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}
-  </select>
-  <select name="region" aria-label="Region">
-    <option value="">All regions</option>
-    {% for o in regions %}<option value="{{ o.value }}" {% if o.selected %}selected{% endif %}>{{ o.value }} ({{ o.count }})</option>{% endfor %}
-  </select>
+  <div id="inventory-facets" class="facets">
+    {% include "inventory/_facets.html" %}
+  </div>
   <input type="text" name="tag" value="{{ params.tag }}" placeholder="Tag or Tag:value" aria-label="Tag filter">
   <label><input type="checkbox" name="tags" value="missing" {% if params.missing_tags %}checked{% endif %}> Missing required tags</label>
   <label><input type="checkbox" name="deleted" value="1" {% if params.deleted %}checked{% endif %}> Show deleted</label>
+  <a class="clear-filters" href="/inventory?stack={{ stack_filter }}"
+     hx-get="/inventory?stack={{ stack_filter }}" hx-trigger="click" hx-target="#inventory-main"
+     hx-disinherit="hx-include hx-trigger" hx-push-url="true"
+     title="Clear all filters" aria-label="Clear all filters">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
+    </svg>
+  </a>
   <noscript><button type="submit">Filter</button></noscript>
 </form>
 

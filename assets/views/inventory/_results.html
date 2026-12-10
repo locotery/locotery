@@ -1,3 +1,9 @@
+{% if facets_oob %}
+<div id="inventory-facets" class="facets" hx-swap-oob="true">
+  {% include "inventory/_facets.html" %}
+</div>
+{% endif %}
+
 {% if compliance %}
 <details class="compliance" {% if compliance.percent < 100 %}open{% endif %}>
   <summary>
@@ -31,7 +37,7 @@
         <td>{{ row.region }}</td>
         <td>
           {% if row.missing_tags | length > 0 %}
-          <span class="badge warn" title="Missing: {{ row.missing_tags | join(sep=", ") }}">{{ row.missing_tags | length }} missing</span>
+          <span class="badge warn" title="Missing: {{ row.missing_tags | join(sep=", ") }}">missing {{ row.missing_tags | join(sep=", ") }}</span>
           {% else %}<span class="badge ok">tagged</span>{% endif %}
         </td>
         <td><small>{{ row.last_seen }}</small></td>
@@ -51,7 +57,7 @@
 </figure>
 
 {% if pages > 1 %}
-<nav class="pagination" aria-label="Pages">
+<nav class="pagination" aria-label="Pages" hx-disinherit="hx-include">
   {% if prev_url %}<a href="{{ prev_url }}" hx-get="{{ prev_url }}" hx-target="#inventory-results" hx-push-url="true">‹ Previous</a>{% else %}<span></span>{% endif %}
   <span>Page {{ page }} of {{ pages }}</span>
   {% if next_url %}<a href="{{ next_url }}" hx-get="{{ next_url }}" hx-target="#inventory-results" hx-push-url="true">Next ›</a>{% else %}<span></span>{% endif %}

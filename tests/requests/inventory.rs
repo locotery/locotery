@@ -246,6 +246,15 @@ async fn region_and_type_filters_narrow_the_results() {
             .text();
         assert!(by_region.contains("1 resource"), "{by_region}");
         assert!(by_region.contains("east-only") && !by_region.contains("web-05"));
+        assert!(by_region.contains(r#"id="inventory-facets" class="facets" hx-swap-oob"#));
+        assert!(
+            by_region.contains("ec2 (1)"),
+            "service counts follow the region: {by_region}"
+        );
+        assert!(
+            by_region.contains("eu-central-1 ("),
+            "region list keeps every region"
+        );
 
         let by_type = request
             .get("/inventory?stack=all&type=bucket")

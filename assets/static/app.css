@@ -93,15 +93,58 @@ form.inline button {
 }
 
 .filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 0.5rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   align-items: center;
+}
+
+.filters .facets {
+  display: contents;
 }
 
 .filters input,
 .filters select {
   margin-bottom: 0;
+  width: auto;
+  min-width: 7.5rem;
+  flex: 0 1 auto;
+}
+
+.filters input[type="search"] {
+  flex: 1 1 8rem;
+}
+
+.filters input[name="tag"] {
+  flex: 0 1 10rem;
+}
+
+.filters input[type="checkbox"] {
+  min-width: 0;
+  width: auto;
+}
+
+.clear-filters {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  color: var(--pico-muted-color);
+  text-decoration: none;
+}
+
+.clear-filters:hover,
+.clear-filters:focus-visible {
+  color: var(--pico-color);
+  background: var(--pico-muted-border-color);
+}
+
+.filters label {
+  margin: 0;
+  white-space: nowrap;
 }
 
 .arn {
@@ -117,6 +160,7 @@ tr.deleted td {
 .badge.warn {
   background: #fee2e2;
   color: #7f1d1d;
+  white-space: nowrap;
 }
 
 .badge.ok {

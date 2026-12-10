@@ -119,7 +119,7 @@ pub async fn index(
     let page_number = params.page.unwrap_or(1);
 
     let page = resources::Model::search(&ctx.db, &filter, required, page_number).await?;
-    let facets = resources::Model::facets(&ctx.db, filter.stack.as_deref()).await?;
+    let facets = resources::Model::facets(&ctx.db, &filter).await?;
     let compliance = if required.is_empty() {
         None
     } else {
@@ -175,6 +175,7 @@ pub async fn index(
                 "required_tags": required,
                 "sync": latest_run.as_ref().map(SyncRunView::from),
                 "has_accounts": !accounts.is_empty(),
+                "facets_oob": template == "inventory/_results.html",
             }),
         )
 }

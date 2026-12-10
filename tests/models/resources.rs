@@ -443,7 +443,11 @@ async fn search_filters_paginates_and_evaluates_tags() {
         vec![("Environment".to_string(), 15)]
     );
 
-    let facets = resources::Model::facets(db, Some("dev")).await.unwrap();
+    let dev = resources::Filter {
+        stack: Some("dev".to_string()),
+        ..resources::Filter::default()
+    };
+    let facets = resources::Model::facets(db, &dev).await.unwrap();
     assert_eq!(facets.services, vec![("ec2".to_string(), 30)]);
     let counts = resources::Model::counts_by_stack(db).await.unwrap();
     assert_eq!((counts["dev"], counts["prod"]), (30, 1));
