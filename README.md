@@ -106,3 +106,7 @@ Tags: `edge` is built from every push to `main` (bleeding edge, may break).
 tag); `latest` never points at `main` or a pre-release. The image is
 **`linux/arm64` only** (Graviton, Apple silicon). On an amd64 host, build it
 yourself with `docker build -t locotery .`.
+
+## License
+
+MIT, see `LICENSE`.
