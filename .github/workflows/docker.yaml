@@ -29,7 +29,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       # edge: every push to main (bleeding edge). X.Y.Z / X.Y: release tags only.
       # latest: stable release tags only (not pre-releases like v1.0.0-rc.1).
