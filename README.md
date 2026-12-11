@@ -62,7 +62,10 @@ Locotery task role needs permission to assume it. No access keys are stored.
   `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeTags`,
   `cloudfront:ListDistributions`, `cloudfront:ListTagsForResource`,
   `s3:ListAllMyBuckets`, `s3:GetBucketTagging`, `s3:GetBucketPublicAccessBlock`,
-  `iam:ListRoles`, `iam:ListRoleTags`; optionally `iam:ListAccountAliases` for
+  `iam:ListRoles`, `iam:ListRoleTags`, `kms:ListKeys`, `kms:DescribeKey`,
+  `kms:ListAliases`, `kms:ListResourceTags`, `route53:ListHostedZones`,
+  `route53:ListTagsForResource`, `ssm:DescribeParameters`,
+  `ssm:ListTagsForResource`; optionally `iam:ListAccountAliases` for
   the name lookup.
 - Locotery's own role needs `sts:AssumeRole` on
   `arn:aws:iam::<account>:role/InfraInventoryReadOnlyRole` for each account.

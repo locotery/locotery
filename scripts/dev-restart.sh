@@ -39,7 +39,8 @@ stop_server() {
 }
 
 start_server() {
-  LOCO_ENV="${LOCO_ENV:-development}" \
+  env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN -u AWS_CREDENTIAL_EXPIRATION \
+    LOCO_ENV="${LOCO_ENV:-development}" \
     BINDING="${BINDING:-localhost}" \
     PORT="$port" \
     AWS_PROFILE="${AWS_PROFILE:-map-bp}" \
