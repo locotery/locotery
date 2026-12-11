@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM rust:1-bookworm AS build
+FROM rust:1-alpine AS build
 WORKDIR /src
 
 COPY Cargo.toml Cargo.lock ./
@@ -11,16 +11,15 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked --bin locotery-cli \
     && install -D target/release/locotery-cli /out/locotery-cli
 
-FROM debian:bookworm-slim
+FROM alpine:3.22
 
 LABEL org.opencontainers.image.title="Locotery" \
       org.opencontainers.image.description="AWS Organization inventory, log analytics, security and cost portal" \
       org.opencontainers.image.source="https://github.com/locotery/locotery"
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin locotery
+RUN apk add --no-cache ca-certificates \
+    && addgroup -S -g 10001 locotery \
+    && adduser -S -D -H -u 10001 -G locotery -h /app -s /sbin/nologin locotery
 
 WORKDIR /app
 COPY --from=build /out/locotery-cli /usr/local/bin/locotery-cli
