@@ -599,6 +599,38 @@ impl Model {
         txn.commit().await?;
         Ok(outcome)
     }
+
+    /// Permanently removes every soft-deleted resource and its snapshot
+    /// history. Returns the number of resource rows removed.
+    ///
+    /// # Errors
+    ///
+    /// On a DB error; nothing is removed in that case.
+    pub async fn prune_deleted(db: &DatabaseConnection) -> ModelResult<u64> {
+        let txn = db.begin().await?;
+        let ids: Vec<i64> = Entity::find()
+            .select_only()
+            .column(resources::Column::Id)
+            .filter(resources::Column::DeletedAt.is_not_null())
+            .into_tuple()
+            .all(&txn)
+            .await?;
+
+        let mut pruned = 0;
+        for chunk in ids.chunks(LOOKUP_CHUNK) {
+            resource_snapshots::Entity::delete_many()
+                .filter(resource_snapshots::Column::ResourceId.is_in(chunk.iter().copied()))
+                .exec(&txn)
+                .await?;
+            pruned += Entity::delete_many()
+                .filter(resources::Column::Id.is_in(chunk.iter().copied()))
+                .exec(&txn)
+                .await?
+                .rows_affected;
+        }
+        txn.commit().await?;
+        Ok(pruned)
+    }
 }
 
 impl ActiveModel {}
