@@ -61,6 +61,15 @@ aws-sdk-iam = { version = "1", default-features = false, features = ["rt-tokio",
 aws-sdk-kms = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
 aws-sdk-route53 = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
 aws-sdk-ssm = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-autoscaling = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-ecr = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-wafv2 = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-acm = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-cloudwatchlogs = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-eventbridge = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-lambda = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-guardduty = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-sesv2 = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
 aws-credential-types = "1"
 futures = "0.3"
 sha2 = "0.10"
