@@ -3,9 +3,13 @@ name: Docker image
 on:
   pull_request:
     types: [closed]
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   IMAGE: locotery/locotery
