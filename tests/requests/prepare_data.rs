@@ -1,7 +1,7 @@
 // axum-test's request builder is not `Send`; these helpers only run on the test runtime.
 #![allow(clippy::future_not_send)]
 
-use loco_rs::{app::AppContext, testing::prelude::*, TestServer};
+use loco_rs::{TestServer, app::AppContext, testing::prelude::*};
 use locotery::models::{
     accounts::{self, NameSource, NewAccount},
     users,

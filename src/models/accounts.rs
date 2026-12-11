@@ -257,15 +257,14 @@ impl Model {
         if Entity::find().filter(by_name).one(db).await?.is_some() {
             return Ok(Some(Invalid::Taken("name")));
         }
-        if let Some(account_id) = account_id {
-            if Entity::find()
+        if let Some(account_id) = account_id
+            && Entity::find()
                 .filter(accounts::Column::AccountId.eq(account_id))
                 .one(db)
                 .await?
                 .is_some()
-            {
-                return Ok(Some(Invalid::Taken("account ID")));
-            }
+        {
+            return Ok(Some(Invalid::Taken("account ID")));
         }
         Ok(None)
     }

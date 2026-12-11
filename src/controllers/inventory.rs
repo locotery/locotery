@@ -1,6 +1,6 @@
 #![allow(clippy::missing_errors_doc)]
 
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, HeaderValue};
 use loco_rs::prelude::*;
 use serde::Deserialize;
 
@@ -281,11 +281,33 @@ pub async fn start_sync(
     }
 }
 
+#[debug_handler]
+pub async fn prune_deleted(
+    RequireAdmin(admin): RequireAdmin,
+    ViewEngine(v): ViewEngine<TeraView>,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let pruned = resources::Model::prune_deleted(&ctx.db).await?;
+    tracing::info!(admin = %admin.pid, pruned, "deleted resources pruned");
+    let latest = sync_runs::Model::latest(&ctx.db).await?;
+    let mut response = sync_panel(
+        &v,
+        &admin,
+        latest.as_ref(),
+        Some(&format!("Pruned {pruned} deleted resources.")),
+    )?;
+    response
+        .headers_mut()
+        .insert("hx-trigger", HeaderValue::from_static("inventory-synced"));
+    Ok(response)
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/inventory")
         .add("/", get(index))
         .add("/sync", post(start_sync))
         .add("/sync/{id}", get(sync_status))
+        .add("/prune", post(prune_deleted))
         .add("/{id}", get(show))
 }

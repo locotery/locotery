@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
-use aws_sdk_elasticloadbalancingv2::{types::LoadBalancer, Client};
+use aws_sdk_elasticloadbalancingv2::{Client, types::LoadBalancer};
 use serde_json::json;
 
 use crate::services::aws::collector::{
-    name_from_tags, CollectContext, CollectError, CollectResult, Collector, NewResource,
+    CollectContext, CollectError, CollectResult, Collector, NewResource, name_from_tags,
 };
 
 const DESCRIBE_TAGS_BATCH: usize = 20;

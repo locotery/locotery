@@ -28,7 +28,7 @@ impl Task for UserRole {
             Some(other) => {
                 return Err(Error::string(&format!(
                     "active must be true or false, got `{other}`"
-                )))
+                )));
             }
         };
         if role.is_none() && active.is_none() {

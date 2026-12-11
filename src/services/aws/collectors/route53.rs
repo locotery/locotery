@@ -2,15 +2,15 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use aws_sdk_route53::{
-    types::{HostedZone, HostedZoneConfig, TagResourceType},
     Client,
+    types::{HostedZone, HostedZoneConfig, TagResourceType},
 };
 use futures::stream::{self, StreamExt, TryStreamExt};
 use serde_json::json;
 
 use crate::services::aws::collector::{
-    name_from_tags, tags_from, CollectContext, CollectError, CollectResult, Collector, NewResource,
-    GLOBAL_REGION,
+    CollectContext, CollectError, CollectResult, Collector, GLOBAL_REGION, NewResource,
+    name_from_tags, tags_from,
 };
 
 const TAG_LOOKUP_CONCURRENCY: usize = 8;

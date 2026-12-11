@@ -211,6 +211,58 @@ async fn vanished_resources_are_soft_deleted_and_can_come_back() {
 
 #[tokio::test]
 #[serial]
+async fn prune_removes_only_soft_deleted_rows_and_their_history() {
+    let boot = boot_test::<App>().await.unwrap();
+    let db = &boot.app_context.db;
+
+    resources::Model::apply_scan(
+        db,
+        None,
+        ec2_scope(),
+        vec![
+            instance("i-1", "running", &[]),
+            instance("i-2", "running", &[]),
+        ],
+        at(0),
+    )
+    .await
+    .unwrap();
+    resources::Model::apply_scan(
+        db,
+        None,
+        ec2_scope(),
+        vec![instance("i-1", "running", &[])],
+        at(5),
+    )
+    .await
+    .unwrap();
+    let gone_id = by_arn(db, "i-2").await.id;
+    let kept_id = by_arn(db, "i-1").await.id;
+
+    let pruned = resources::Model::prune_deleted(db).await.unwrap();
+    assert_eq!(pruned, 1);
+    assert!(
+        entity::Entity::find_by_id(gone_id)
+            .one(db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(snapshots(db, gone_id).await, Vec::<String>::new());
+    assert!(
+        entity::Entity::find_by_id(kept_id)
+            .one(db)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(snapshots(db, kept_id).await, vec!["created"]);
+
+    assert_eq!(resources::Model::prune_deleted(db).await.unwrap(), 0);
+}
+
+#[tokio::test]
+#[serial]
 async fn a_scan_never_touches_rows_outside_its_scope() {
     let boot = boot_test::<App>().await.unwrap();
     let db = &boot.app_context.db;

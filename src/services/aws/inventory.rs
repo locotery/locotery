@@ -6,11 +6,11 @@
 
 use std::{collections::HashMap, time::Duration};
 
-use futures::{future::BoxFuture, stream, StreamExt};
+use futures::{StreamExt, future::BoxFuture, stream};
 use loco_rs::prelude::*;
 
 use super::{
-    access::{base_config, AccountAccess},
+    access::{AccountAccess, base_config},
     collector::{CollectContext, CollectError, CollectResult, Collector, GLOBAL_REGION},
     collectors,
 };
@@ -18,7 +18,7 @@ use crate::{
     models::{
         accounts,
         resources::{self, ScanOutcome, ScanScope},
-        sync_runs::{self, final_status, now, RunStatus, ScopeError},
+        sync_runs::{self, RunStatus, ScopeError, final_status, now},
     },
     settings::Settings,
 };

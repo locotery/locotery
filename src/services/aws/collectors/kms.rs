@@ -2,14 +2,14 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use aws_sdk_kms::{
-    types::{KeyManagerType, KeyMetadata},
     Client,
+    types::{KeyManagerType, KeyMetadata},
 };
 use futures::stream::{self, StreamExt, TryStreamExt};
 use serde_json::json;
 
 use crate::services::aws::collector::{
-    name_from_tags, CollectContext, CollectError, CollectResult, Collector, NewResource,
+    CollectContext, CollectError, CollectResult, Collector, NewResource, name_from_tags,
 };
 
 const DESCRIBE_CONCURRENCY: usize = 8;

@@ -77,24 +77,30 @@ async fn authenticate_by_email_or_username_and_refuses_sso_only_and_disabled() {
     seed::<App>(&boot.app_context).await.unwrap();
     let db = &boot.app_context.db;
 
-    assert!(users::Model::authenticate(db, "admin", FIXTURE_PASSWORD)
-        .await
-        .unwrap()
-        .is_some());
+    assert!(
+        users::Model::authenticate(db, "admin", FIXTURE_PASSWORD)
+            .await
+            .unwrap()
+            .is_some()
+    );
     assert!(
         users::Model::authenticate(db, "ADMIN@example.com", FIXTURE_PASSWORD)
             .await
             .unwrap()
             .is_some()
     );
-    assert!(users::Model::authenticate(db, "admin", "nope")
-        .await
-        .unwrap()
-        .is_none());
-    assert!(users::Model::authenticate(db, "ghost", FIXTURE_PASSWORD)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        users::Model::authenticate(db, "admin", "nope")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        users::Model::authenticate(db, "ghost", FIXTURE_PASSWORD)
+            .await
+            .unwrap()
+            .is_none()
+    );
 
     let sso =
         users::Model::sign_in_with_entra(db, &identity("oid-sso", "sso@example.com", Role::Viewer))
@@ -102,10 +108,12 @@ async fn authenticate_by_email_or_username_and_refuses_sso_only_and_disabled() {
             .unwrap()
             .unwrap();
     assert!(!sso.has_local_password());
-    assert!(users::Model::authenticate(db, "sso@example.com", "")
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        users::Model::authenticate(db, "sso@example.com", "")
+            .await
+            .unwrap()
+            .is_none()
+    );
 
     let viewer = users::Model::find_by_email(db, "viewer@example.com")
         .await
@@ -115,10 +123,12 @@ async fn authenticate_by_email_or_username_and_refuses_sso_only_and_disabled() {
         .set_disabled(db, true)
         .await
         .unwrap();
-    assert!(users::Model::authenticate(db, "viewer", FIXTURE_PASSWORD)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        users::Model::authenticate(db, "viewer", FIXTURE_PASSWORD)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]

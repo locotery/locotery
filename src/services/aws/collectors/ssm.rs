@@ -2,14 +2,14 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use aws_sdk_ssm::{
-    types::{ParameterMetadata, ResourceTypeForTagging},
     Client,
+    types::{ParameterMetadata, ResourceTypeForTagging},
 };
 use futures::stream::{self, StreamExt, TryStreamExt};
 use serde_json::json;
 
 use crate::services::aws::collector::{
-    tags_from, CollectContext, CollectError, CollectResult, Collector, NewResource,
+    CollectContext, CollectError, CollectResult, Collector, NewResource, tags_from,
 };
 
 const TAG_LOOKUP_CONCURRENCY: usize = 8;

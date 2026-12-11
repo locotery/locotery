@@ -13,7 +13,7 @@ use serde_json::json;
 use serial_test::serial;
 
 use super::prepare_data::{
-    csrf_from, seed_accounts, sign_in_as, with_cookies, ADMIN_EMAIL, VIEWER_EMAIL,
+    ADMIN_EMAIL, VIEWER_EMAIL, csrf_from, seed_accounts, sign_in_as, with_cookies,
 };
 
 fn resource(

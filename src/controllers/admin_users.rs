@@ -96,10 +96,26 @@ pub async fn update_active(
     row(&v, &user, &admin)
 }
 
+#[debug_handler]
+pub async fn destroy(
+    RequireAdmin(admin): RequireAdmin,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let user = load_other_user(&ctx, &pid, &admin).await?;
+    let user_pid = user.pid.to_string();
+    let email = user.email.clone();
+    session_store::sign_out_everywhere(&ctx, &user_pid).await?;
+    user.into_active_model().delete(&ctx.db).await?;
+    tracing::info!(admin = %admin.pid, user_pid, email, "user deleted");
+    format::empty()
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/admin/users")
         .add("/", get(index))
         .add("/{pid}/role", post(update_role))
         .add("/{pid}/active", post(update_active))
+        .add("/{pid}/delete", post(destroy))
 }

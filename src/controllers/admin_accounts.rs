@@ -6,7 +6,7 @@ use serde::Deserialize;
 use crate::{
     extractors::{HxRequest, RequireAdmin},
     models::{
-        accounts::{self, parse_regions, AccountChanges, NameSource, NewAccount},
+        accounts::{self, AccountChanges, NameSource, NewAccount, parse_regions},
         resources, users,
     },
     services::aws::discovery,
@@ -192,7 +192,7 @@ pub async fn create(
                 .form(form.view().with_error(&invalid))
                 .status(422)
                 .render(&v)
-                .await
+                .await;
         }
     };
     let new = NewAccount {

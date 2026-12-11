@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
-use aws_sdk_cloudfront::{types::DistributionSummary, Client};
+use aws_sdk_cloudfront::{Client, types::DistributionSummary};
 use futures::stream::{self, StreamExt, TryStreamExt};
 use serde_json::json;
 
 use crate::services::aws::collector::{
-    name_from_tags, CollectContext, CollectError, CollectResult, Collector, NewResource,
-    GLOBAL_REGION,
+    CollectContext, CollectError, CollectResult, Collector, GLOBAL_REGION, NewResource,
+    name_from_tags,
 };
 
 const TAG_LOOKUP_CONCURRENCY: usize = 5;

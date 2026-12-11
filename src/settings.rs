@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use loco_rs::{app::AppContext, config::Config, Error, Result};
+use loco_rs::{Error, Result, app::AppContext, config::Config};
 use serde::Deserialize;
 
 use crate::models::users::Role;

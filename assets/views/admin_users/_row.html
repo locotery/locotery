@@ -31,5 +31,10 @@
     <button class="outline" hx-post="/admin/users/{{ user.pid }}/active" hx-vals='{"active": "true"}'
             hx-target="#user-{{ user.pid }}" hx-swap="outerHTML">Enable</button>
     {% endif %}
+    {% if not user.is_self %}
+    <button class="secondary outline" hx-post="/admin/users/{{ user.pid }}/delete"
+            hx-target="#user-{{ user.pid }}" hx-swap="outerHTML"
+            hx-confirm="Permanently delete {{ user.email }}? This cannot be undone.">Delete</button>
+    {% endif %}
   </td>
 </tr>

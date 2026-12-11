@@ -13,7 +13,7 @@ use locotery::{
 use serde_json::json;
 use serial_test::serial;
 
-use super::prepare_data::{csrf_from, sign_in_as, with_cookies, ADMIN_EMAIL, VIEWER_EMAIL};
+use super::prepare_data::{ADMIN_EMAIL, VIEWER_EMAIL, csrf_from, sign_in_as, with_cookies};
 
 async fn admin_session(
     request: &mut loco_rs::TestServer,
@@ -171,9 +171,10 @@ async fn admin_adds_edits_pauses_and_removes_an_account() {
         )
         .form(&[("enabled", "false")])
         .await;
-        assert!(res
-            .text()
-            .contains("no longer be synced; its inventory is kept"));
+        assert!(
+            res.text()
+                .contains("no longer be synced; its inventory is kept")
+        );
         assert_eq!(
             accounts::Model::list_enabled(&ctx.db).await.unwrap(),
             Vec::new()
@@ -184,9 +185,10 @@ async fn admin_adds_edits_pauses_and_removes_an_account() {
             token
         )
         .await;
-        assert!(res
-            .text()
-            .contains("Removed dev and 1 inventoried resources."));
+        assert!(
+            res.text()
+                .contains("Removed dev and 1 inventoried resources.")
+        );
         assert_eq!(
             accounts::Model::list_all(&ctx.db).await.unwrap(),
             Vec::new()

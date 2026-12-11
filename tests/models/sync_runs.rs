@@ -1,6 +1,6 @@
 use std::sync::{
-    atomic::{AtomicUsize, Ordering},
     Arc,
+    atomic::{AtomicUsize, Ordering},
 };
 
 use chrono::{Duration, Utc};
@@ -12,7 +12,7 @@ use locotery::{
     models::sync_runs::{self, StartOutcome},
     services::aws::{
         collector::{CollectError, NewResource},
-        inventory::{run_scopes, Fetch, ScopeJob},
+        inventory::{Fetch, ScopeJob, run_scopes},
     },
 };
 use sea_orm::{
