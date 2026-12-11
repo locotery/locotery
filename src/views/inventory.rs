@@ -7,7 +7,7 @@ use crate::{
     models::{
         accounts,
         resource_snapshots::{ChangeEntry, FieldChange},
-        resources::{self, missing_required_tags, Model},
+        resources::{self, Model, missing_required_tags},
         sync_runs,
     },
     settings::Settings,

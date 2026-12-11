@@ -2,7 +2,7 @@ use loco_rs::testing::prelude::*;
 use locotery::{app::App, models::users};
 use serial_test::serial;
 
-use super::prepare_data::{csrf_from, sign_in_as, with_cookies, ADMIN_EMAIL, VIEWER_EMAIL};
+use super::prepare_data::{ADMIN_EMAIL, VIEWER_EMAIL, csrf_from, sign_in_as, with_cookies};
 
 #[tokio::test]
 #[serial]
@@ -99,9 +99,11 @@ async fn admin_deletes_another_user_and_the_row_disappears() {
             .await;
         res.assert_status_ok();
         assert_eq!(res.text().trim(), "");
-        assert!(users::Model::find_by_email(&ctx.db, VIEWER_EMAIL)
-            .await
-            .is_err());
+        assert!(
+            users::Model::find_by_email(&ctx.db, VIEWER_EMAIL)
+                .await
+                .is_err()
+        );
     })
     .await;
 }

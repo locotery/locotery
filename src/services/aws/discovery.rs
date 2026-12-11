@@ -137,7 +137,7 @@ async fn role_alias(
             return (
                 RoleCheck::Failed("Assuming the role timed out.".to_string()),
                 None,
-            )
+            );
         }
     }
 

@@ -2,14 +2,14 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use aws_sdk_ec2::{
-    types::{Instance, IpPermission, SecurityGroup, Tag, Volume, Vpc},
     Client,
+    types::{Instance, IpPermission, SecurityGroup, Tag, Volume, Vpc},
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::services::aws::collector::{
-    arn, name_from_tags, tags_from, CollectContext, CollectError, CollectResult, Collector,
-    NewResource,
+    CollectContext, CollectError, CollectResult, Collector, NewResource, arn, name_from_tags,
+    tags_from,
 };
 
 pub struct Ec2;

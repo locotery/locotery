@@ -30,7 +30,11 @@ impl Task for InventorySync {
                 let run = sync_runs::Model::find_by_id(&ctx.db, id).await?;
                 println!(
                     "Run {id}: {} - {} resources seen, {} created, {} changed, {} deleted, {} scope errors",
-                    run.status, run.resources_seen, run.created_count, run.changed_count, run.deleted_count,
+                    run.status,
+                    run.resources_seen,
+                    run.created_count,
+                    run.changed_count,
+                    run.deleted_count,
                     run.scope_errors().len()
                 );
                 for error in run.scope_errors().iter().take(10) {

@@ -8,7 +8,7 @@ use serde::Deserialize;
 use crate::{
     models::users::{self, EntraLinkRejection},
     services::auth::{
-        entra::{EntraClient, PendingSignIn, PENDING_SIGN_IN_KEY},
+        entra::{EntraClient, PENDING_SIGN_IN_KEY, PendingSignIn},
         safe_return_to,
     },
 };

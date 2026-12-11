@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use aws_config::{
-    meta::region::RegionProviderChain, sts::AssumeRoleProvider, BehaviorVersion, Region, SdkConfig,
+    BehaviorVersion, Region, SdkConfig, meta::region::RegionProviderChain, sts::AssumeRoleProvider,
 };
 use aws_credential_types::provider::SharedCredentialsProvider;
 

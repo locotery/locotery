@@ -1,9 +1,9 @@
 use std::{fmt, str::FromStr};
 
 use async_trait::async_trait;
-use chrono::{offset::Local, Duration};
+use chrono::{Duration, offset::Local};
 use loco_rs::{auth::session, hash, prelude::*};
-use sea_orm::{sea_query::IntoCondition, TryIntoModel};
+use sea_orm::{TryIntoModel, sea_query::IntoCondition};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

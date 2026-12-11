@@ -241,17 +241,21 @@ async fn prune_removes_only_soft_deleted_rows_and_their_history() {
 
     let pruned = resources::Model::prune_deleted(db).await.unwrap();
     assert_eq!(pruned, 1);
-    assert!(entity::Entity::find_by_id(gone_id)
-        .one(db)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        entity::Entity::find_by_id(gone_id)
+            .one(db)
+            .await
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(snapshots(db, gone_id).await, Vec::<String>::new());
-    assert!(entity::Entity::find_by_id(kept_id)
-        .one(db)
-        .await
-        .unwrap()
-        .is_some());
+    assert!(
+        entity::Entity::find_by_id(kept_id)
+            .one(db)
+            .await
+            .unwrap()
+            .is_some()
+    );
     assert_eq!(snapshots(db, kept_id).await, vec!["created"]);
 
     assert_eq!(resources::Model::prune_deleted(db).await.unwrap(), 0);

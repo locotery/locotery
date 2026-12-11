@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
-use aws_sdk_iam::{types::Role, Client};
+use aws_sdk_iam::{Client, types::Role};
 use futures::stream::{self, StreamExt, TryStreamExt};
 use serde_json::json;
 
 use crate::services::aws::collector::{
-    CollectContext, CollectError, CollectResult, Collector, NewResource, GLOBAL_REGION,
+    CollectContext, CollectError, CollectResult, Collector, GLOBAL_REGION, NewResource,
 };
 
 const TAG_LOOKUP_CONCURRENCY: usize = 5;

@@ -2,7 +2,7 @@ use loco_rs::testing::prelude::*;
 use locotery::app::App;
 use serial_test::serial;
 
-use super::prepare_data::{seed_accounts, sign_in_as, VIEWER_EMAIL};
+use super::prepare_data::{VIEWER_EMAIL, seed_accounts, sign_in_as};
 
 #[tokio::test]
 #[serial]

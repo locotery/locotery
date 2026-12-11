@@ -2,13 +2,13 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use aws_sdk_s3::{
+    Client,
     config::Region,
     error::ProvideErrorMetadata,
     types::{Bucket, PublicAccessBlockConfiguration},
-    Client,
 };
 use futures::stream::{self, StreamExt, TryStreamExt};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::services::aws::collector::{
     CollectContext, CollectError, CollectResult, Collector, NewResource,

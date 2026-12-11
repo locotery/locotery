@@ -37,14 +37,16 @@ async fn creates_a_local_user_with_the_requested_role() {
         .await
         .unwrap();
     assert_eq!(user.role(), Role::Admin);
-    assert!(users::Model::authenticate(
-        &boot.app_context.db,
-        "ops@example.com",
-        "correct-horse-battery"
-    )
-    .await
-    .unwrap()
-    .is_some());
+    assert!(
+        users::Model::authenticate(
+            &boot.app_context.db,
+            "ops@example.com",
+            "correct-horse-battery"
+        )
+        .await
+        .unwrap()
+        .is_some()
+    );
 }
 
 #[tokio::test]
@@ -55,9 +57,11 @@ async fn refuses_missing_fields_unknown_roles_and_duplicates() {
     let task = Some("user:create".to_string());
 
     let missing = vars(&[("email", "a@example.com")]);
-    assert!(run_task::<App>(&boot.app_context, task.as_ref(), &missing)
-        .await
-        .is_err());
+    assert!(
+        run_task::<App>(&boot.app_context, task.as_ref(), &missing)
+            .await
+            .is_err()
+    );
 
     let bad_role = vars(&[
         ("email", "b@example.com"),
@@ -65,9 +69,11 @@ async fn refuses_missing_fields_unknown_roles_and_duplicates() {
         ("password", "correct-horse-battery"),
         ("role", "root"),
     ]);
-    assert!(run_task::<App>(&boot.app_context, task.as_ref(), &bad_role)
-        .await
-        .is_err());
+    assert!(
+        run_task::<App>(&boot.app_context, task.as_ref(), &bad_role)
+            .await
+            .is_err()
+    );
 
     let duplicate = vars(&[
         ("email", "admin@example.com"),

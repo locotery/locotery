@@ -2,7 +2,7 @@ use loco_rs::testing::prelude::*;
 use locotery::{app::App, models::users};
 use serial_test::serial;
 
-use super::prepare_data::{csrf_from, with_cookies, ADMIN_EMAIL, FIXTURE_PASSWORD, VIEWER_EMAIL};
+use super::prepare_data::{ADMIN_EMAIL, FIXTURE_PASSWORD, VIEWER_EMAIL, csrf_from, with_cookies};
 
 #[tokio::test]
 #[serial]

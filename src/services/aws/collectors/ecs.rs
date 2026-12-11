@@ -1,12 +1,12 @@
 use async_trait::async_trait;
 use aws_sdk_ecs::{
-    types::{Cluster, ClusterField, Service, ServiceField, Tag},
     Client,
+    types::{Cluster, ClusterField, Service, ServiceField, Tag},
 };
 use serde_json::json;
 
 use crate::services::aws::collector::{
-    name_from_tags, tags_from, CollectContext, CollectError, CollectResult, Collector, NewResource,
+    CollectContext, CollectError, CollectResult, Collector, NewResource, name_from_tags, tags_from,
 };
 
 pub struct Ecs;

@@ -14,13 +14,14 @@ use std::{
 };
 
 use openidconnect::{
+    AdditionalClaims, AuthorizationCode, ClaimsVerificationError, ClientId, ClientSecret,
+    CsrfToken, EndpointMaybeSet, EndpointNotSet, EndpointSet, IdToken, IdTokenClaims, IssuerUrl,
+    Nonce, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
     core::{
         CoreAuthenticationFlow, CoreClient, CoreGenderClaim, CoreJweContentEncryptionAlgorithm,
         CoreJwsSigningAlgorithm, CoreProviderMetadata,
     },
-    reqwest, AdditionalClaims, AuthorizationCode, ClaimsVerificationError, ClientId, ClientSecret,
-    CsrfToken, EndpointMaybeSet, EndpointNotSet, EndpointSet, IdToken, IdTokenClaims, IssuerUrl,
-    Nonce, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
+    reqwest,
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
@@ -206,12 +207,11 @@ impl EntraClient {
     }
 
     async fn metadata(&self, force_refresh: bool) -> Result<CoreProviderMetadata, EntraError> {
-        if !force_refresh {
-            if let Some((fetched_at, metadata)) = self.metadata.read().await.as_ref() {
-                if fetched_at.elapsed() < METADATA_TTL {
-                    return Ok(metadata.clone());
-                }
-            }
+        if !force_refresh
+            && let Some((fetched_at, metadata)) = self.metadata.read().await.as_ref()
+            && fetched_at.elapsed() < METADATA_TTL
+        {
+            return Ok(metadata.clone());
         }
         let issuer =
             IssuerUrl::new(self.issuer()).map_err(|e| EntraError::Discovery(e.to_string()))?;
