@@ -4,8 +4,11 @@ pub mod ecs;
 pub mod elasticache;
 pub mod elbv2;
 pub mod iam;
+pub mod kms;
 pub mod rds;
+pub mod route53;
 pub mod s3;
+pub mod ssm;
 
 use super::collector::Collector;
 
@@ -21,6 +24,9 @@ pub fn all() -> Vec<Box<dyn Collector>> {
         Box::new(cloudfront::CloudFront),
         Box::new(s3::S3),
         Box::new(iam::Iam),
+        Box::new(kms::Kms),
+        Box::new(route53::Route53),
+        Box::new(ssm::Ssm),
     ]
 }
 

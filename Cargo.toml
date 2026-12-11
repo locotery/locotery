@@ -58,6 +58,9 @@ aws-sdk-cloudfront = { version = "1", default-features = false, features = ["rt-
 aws-sdk-s3 = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
 aws-sdk-organizations = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
 aws-sdk-iam = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-kms = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-route53 = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
+aws-sdk-ssm = { version = "1", default-features = false, features = ["rt-tokio", "rustls"] }
 aws-credential-types = "1"
 futures = "0.3"
 sha2 = "0.10"
