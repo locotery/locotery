@@ -80,6 +80,27 @@ pub struct EntraIdentity {
 
 /// # Errors
 ///
+/// A message fit to show the user when a field is invalid or the password
+/// is too short or does not match its confirmation.
+pub fn validate_new_local_user(params: &NewLocalUser, confirmation: &str) -> Result<(), String> {
+    check_new_password(&params.password, confirmation)?;
+    let validator = Validator {
+        name: params.name.clone(),
+        email: normalize_email(&params.email),
+        username: params.username.as_deref().and_then(normalize_username),
+    };
+    validator::Validate::validate(&validator).map_err(|errors| {
+        errors
+            .field_errors()
+            .values()
+            .flat_map(|field| field.iter())
+            .find_map(|error| error.message.as_ref().map(ToString::to_string))
+            .unwrap_or_else(|| "Check the form and try again.".to_string())
+    })
+}
+
+/// # Errors
+///
 /// A message fit to show the user when the password is too short or the
 /// confirmation does not match.
 pub fn check_new_password(password: &str, confirmation: &str) -> Result<(), String> {

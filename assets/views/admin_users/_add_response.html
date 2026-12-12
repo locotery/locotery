@@ -1,0 +1,8 @@
+{% include "admin_users/_add.html" %}
+{% if created %}
+<table hidden>
+  <tbody id="users-body" hx-swap-oob="beforeend">
+    {% set user = created %}{% include "admin_users/_row.html" %}
+  </tbody>
+</table>
+{% endif %}

@@ -2,6 +2,16 @@ use serde::Serialize;
 
 use crate::models::users;
 
+#[derive(Debug, Default, Serialize)]
+pub struct AddUserView {
+    pub name: String,
+    pub email: String,
+    pub username: String,
+    pub role: String,
+    pub error: Option<String>,
+    pub notice: Option<String>,
+}
+
 // A template row: each flag drives one badge or control.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Serialize)]
