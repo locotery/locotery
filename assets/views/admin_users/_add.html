@@ -1,0 +1,33 @@
+<article id="add-user">
+  <header><strong>Add a user</strong></header>
+  {% if add.notice %}<p class="notice" role="status">{{ add.notice }}</p>{% endif %}
+  {% if add.error %}<p class="notice error" role="alert">{{ add.error }}</p>{% endif %}
+  <form method="post" action="/admin/users"
+        hx-post="/admin/users" hx-target="#add-user" hx-swap="outerHTML">
+    {{ csrf_field() }}
+    <div class="user-form">
+      <label>Name
+        <input type="text" name="name" value="{{ add.name }}" required autocomplete="off">
+      </label>
+      <label>Email
+        <input type="email" name="email" value="{{ add.email }}" required autocomplete="off">
+      </label>
+      <label>Username <small>(optional)</small>
+        <input type="text" name="username" value="{{ add.username }}" minlength="2" maxlength="64" autocomplete="off">
+      </label>
+      <label>Role
+        <select name="role">
+          <option value="viewer" {% if add.role != "admin" %}selected{% endif %}>viewer</option>
+          <option value="admin" {% if add.role == "admin" %}selected{% endif %}>admin</option>
+        </select>
+      </label>
+      <label>Password <small>(at least 12 characters)</small>
+        <input type="password" name="password" minlength="12" required autocomplete="new-password">
+      </label>
+      <label>Confirm password
+        <input type="password" name="confirm_password" minlength="12" required autocomplete="new-password">
+      </label>
+    </div>
+    <button type="submit">Add user</button>
+  </form>
+</article>

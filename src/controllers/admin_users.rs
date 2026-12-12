@@ -4,9 +4,12 @@ use loco_rs::{auth::session_store, prelude::*};
 use serde::Deserialize;
 
 use crate::{
-    extractors::RequireAdmin,
-    models::users::{self, Role},
-    views::{layout::CurrentUserView, users::UserRowView},
+    extractors::{HxRequest, RequireAdmin},
+    models::users::{self, NewLocalUser, Role},
+    views::{
+        layout::CurrentUserView,
+        users::{AddUserView, UserRowView},
+    },
 };
 
 #[derive(Debug, Deserialize)]
@@ -17,6 +20,51 @@ pub struct RoleForm {
 #[derive(Debug, Deserialize)]
 pub struct ActiveForm {
     active: bool,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct CreateForm {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    email: String,
+    #[serde(default)]
+    username: String,
+    #[serde(default)]
+    role: String,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    confirm_password: String,
+}
+
+impl CreateForm {
+    fn new_user(&self) -> Result<NewLocalUser, String> {
+        let role = self
+            .role
+            .parse::<Role>()
+            .map_err(|_| "Choose a role.".to_string())?;
+        let params = NewLocalUser {
+            email: self.email.trim().to_string(),
+            username: Some(self.username.trim().to_string()).filter(|u| !u.is_empty()),
+            name: self.name.trim().to_string(),
+            password: self.password.clone(),
+            role,
+        };
+        users::validate_new_local_user(&params, &self.confirm_password)?;
+        Ok(params)
+    }
+
+    fn view(&self, error: Option<String>) -> AddUserView {
+        AddUserView {
+            name: self.name.trim().to_string(),
+            email: self.email.trim().to_string(),
+            username: self.username.trim().to_string(),
+            role: self.role.clone(),
+            error,
+            notice: None,
+        }
+    }
 }
 
 fn row(v: &TeraView, user: &users::Model, viewer: &users::Model) -> Result<Response> {
@@ -41,22 +89,82 @@ async fn load_other_user(
     Ok(user)
 }
 
+async fn user_rows(ctx: &AppContext, viewer: &users::Model) -> Result<Vec<UserRowView>> {
+    Ok(users::Model::list_all(&ctx.db)
+        .await?
+        .iter()
+        .map(|user| UserRowView::new(user, viewer))
+        .collect())
+}
+
+/// Over HTMX this returns the form panel, plus the new row appended to the
+/// table out of band. A plain request gets the full page.
+async fn render_add(
+    v: &TeraView,
+    ctx: &AppContext,
+    admin: &users::Model,
+    hx: bool,
+    add: AddUserView,
+    status: u16,
+    created: Option<&users::Model>,
+) -> Result<Response> {
+    let render = format::render().status(status).header("vary", "HX-Request");
+    if hx {
+        let created_row = created.map(|user| UserRowView::new(user, admin));
+        render.view(
+            v,
+            "admin_users/_add_response.html",
+            data!({ "add": add, "created": created_row }),
+        )
+    } else {
+        let rows = user_rows(ctx, admin).await?;
+        render.view(
+            v,
+            "admin_users/index.html",
+            data!({ "current_user": CurrentUserView::from(admin), "users": rows, "add": add }),
+        )
+    }
+}
+
 #[debug_handler]
 pub async fn index(
     RequireAdmin(admin): RequireAdmin,
+    HxRequest(hx): HxRequest,
     ViewEngine(v): ViewEngine<TeraView>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let rows: Vec<UserRowView> = users::Model::list_all(&ctx.db)
-        .await?
-        .iter()
-        .map(|user| UserRowView::new(user, &admin))
-        .collect();
-    format::render().view(
-        &v,
-        "admin_users/index.html",
-        data!({ "current_user": CurrentUserView::from(&admin), "users": rows }),
-    )
+    render_add(&v, &ctx, &admin, hx, AddUserView::default(), 200, None).await
+}
+
+#[debug_handler]
+pub async fn create(
+    RequireAdmin(admin): RequireAdmin,
+    HxRequest(hx): HxRequest,
+    ViewEngine(v): ViewEngine<TeraView>,
+    State(ctx): State<AppContext>,
+    Form(form): Form<CreateForm>,
+) -> Result<Response> {
+    let params = match form.new_user() {
+        Ok(params) => params,
+        Err(message) => {
+            return render_add(&v, &ctx, &admin, hx, form.view(Some(message)), 422, None).await;
+        }
+    };
+    match users::Model::create_local(&ctx.db, &params).await {
+        Ok(user) => {
+            tracing::info!(admin = %admin.pid, user_pid = %user.pid, role = %user.role, "user created");
+            let add = AddUserView {
+                notice: Some(format!("Added {} as {}.", user.email, user.role)),
+                ..AddUserView::default()
+            };
+            render_add(&v, &ctx, &admin, hx, add, 200, Some(&user)).await
+        }
+        Err(ModelError::EntityAlreadyExists) => {
+            let message = "A user with that email or username already exists.".to_string();
+            render_add(&v, &ctx, &admin, hx, form.view(Some(message)), 422, None).await
+        }
+        Err(err) => Err(err.into()),
+    }
 }
 
 #[debug_handler]
@@ -115,6 +223,7 @@ pub fn routes() -> Routes {
     Routes::new()
         .prefix("/admin/users")
         .add("/", get(index))
+        .add("/", post(create))
         .add("/{pid}/role", post(update_role))
         .add("/{pid}/active", post(update_active))
         .add("/{pid}/delete", post(destroy))

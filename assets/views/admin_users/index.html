@@ -3,12 +3,13 @@
 {% block content %}
 <h1>Users</h1>
 <p><small>Entra ID users get their role from their App Role assignment on every sign-in; a change here lasts until their next Microsoft sign-in.</small></p>
+{% include "admin_users/_add.html" %}
 <figure>
   <table class="striped">
     <thead>
       <tr><th>User</th><th>Sign-in</th><th>Last sign-in</th><th>Role</th><th>Access</th></tr>
     </thead>
-    <tbody>
+    <tbody id="users-body">
       {% for user in users %}{% include "admin_users/_row.html" %}{% endfor %}
     </tbody>
   </table>
