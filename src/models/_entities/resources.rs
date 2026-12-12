@@ -28,8 +28,16 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(has_many = "super::findings::Entity")]
+    Findings,
     #[sea_orm(has_many = "super::resource_snapshots::Entity")]
     ResourceSnapshots,
+}
+
+impl Related<super::findings::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Findings.def()
+    }
 }
 
 impl Related<super::resource_snapshots::Entity> for Entity {

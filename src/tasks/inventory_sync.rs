@@ -3,6 +3,7 @@ use loco_rs::prelude::*;
 use crate::{
     models::sync_runs::{self, StartOutcome},
     services::aws::inventory,
+    workers::security_scan,
 };
 
 pub struct InventorySync;
@@ -39,6 +40,15 @@ impl Task for InventorySync {
                 );
                 for error in run.scope_errors().iter().take(10) {
                     println!("  ! {}: {}", error.scope, error.message);
+                }
+                if let Some(scan) = security_scan::run_after_sync(ctx, id).await? {
+                    println!(
+                        "Security scan {}: {} - {} opened, {} resolved, {} open in total",
+                        scan.id, scan.status, scan.opened, scan.resolved, scan.open_total
+                    );
+                    for error in scan.error_messages() {
+                        println!("  ! {error}");
+                    }
                 }
             }
         }

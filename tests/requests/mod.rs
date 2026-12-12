@@ -7,4 +7,6 @@ mod sessions;
 
 pub mod inventory;
 
+pub mod security;
+
 pub mod admin_accounts;

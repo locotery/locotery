@@ -23,6 +23,8 @@ impl BackgroundWorker<WorkerArgs> for Worker {
     }
 
     async fn perform(&self, args: WorkerArgs) -> Result<()> {
-        inventory::run(&self.ctx, args.run_id).await
+        inventory::run(&self.ctx, args.run_id).await?;
+        super::security_scan::queue_after_sync(&self.ctx, args.run_id).await;
+        Ok(())
     }
 }

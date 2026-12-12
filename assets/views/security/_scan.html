@@ -1,0 +1,42 @@
+<section id="scan-status" class="sync"
+  {% if scan and scan.active %}hx-get="/security/scan/{{ scan.id }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+  <div class="sync-head">
+    <div class="sync-status">
+      {% if scan %}
+      <span class="badge sync-{{ scan.status }}">{{ scan.status }}</span>
+      <small>
+        {% if scan.active %}
+          scan started {{ scan.started }}
+        {% else %}
+          scan finished {{ scan.finished }} ({{ scan.trigger }}):
+          {{ scan.opened }} new, {{ scan.reopened }} reopened, {{ scan.resolved }} resolved
+          across {{ scan.components }} component{% if scan.components != 1 %}s{% endif %}
+        {% endif %}
+      </small>
+      {% else %}
+      <small>No scan has run yet. One runs after every inventory sync.</small>
+      {% endif %}
+    </div>
+    {% if is_admin %}
+    <div class="sync-actions">
+      <button class="outline" hx-post="/security/scan" hx-target="#scan-status" hx-swap="outerHTML"
+              {% if scan and scan.active %}disabled{% endif %}>Scan now</button>
+    </div>
+    {% endif %}
+  </div>
+  {% if scan and scan.active %}
+  <div class="sync-progress">
+    <progress></progress>
+    <small>Checking NVD for new CVEs; the first scan of a new component can take a few minutes.</small>
+  </div>
+  {% endif %}
+  {% if scan and scan.errors | length > 0 %}
+  <details class="sync-errors" {% if scan.status == "failed" %}open{% endif %}>
+    <summary>{{ scan.errors | length }} problem{% if scan.errors | length != 1 %}s{% endif %}; affected findings were left as they were</summary>
+    <ul>
+      {% for e in scan.errors %}<li><code>{{ e }}</code></li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>

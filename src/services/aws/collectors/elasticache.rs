@@ -27,6 +27,8 @@ pub fn replication_group_resource(g: &ReplicationGroup, region: &str) -> Option<
         metadata: json!({
             "description": g.description(),
             "status": g.status(),
+            "engine": g.engine(),
+            "engine_version": serde_json::Value::Null,
             "node_type": g.cache_node_type(),
             "at_rest_encryption": g.at_rest_encryption_enabled(),
             "transit_encryption": g.transit_encryption_enabled(),
@@ -63,6 +65,19 @@ pub fn cache_cluster_resource(c: &CacheCluster, region: &str) -> Option<NewResou
     })
 }
 
+/// A replication group has no version of its own; it runs the version of its
+/// member clusters.
+fn apply_member_versions(found: &mut [NewResource], versions: &BTreeMap<String, String>) {
+    for resource in found
+        .iter_mut()
+        .filter(|r| r.resource_type == "replication-group")
+    {
+        if let Some(version) = resource.name.as_ref().and_then(|id| versions.get(id)) {
+            resource.metadata["engine_version"] = json!(version);
+        }
+    }
+}
+
 #[async_trait]
 impl Collector for ElastiCache {
     fn service(&self) -> &'static str {
@@ -85,18 +100,29 @@ impl Collector for ElastiCache {
                     .filter_map(|g| replication_group_resource(g, ctx.region)),
             );
         }
+        let mut member_versions = BTreeMap::new();
         let mut pages = client.describe_cache_clusters().into_paginator().send();
         while let Some(page) = pages
             .try_next()
             .await
             .map_err(|e| CollectError::api("elasticache:DescribeCacheClusters", &e))?
         {
+            for cluster in page.cache_clusters() {
+                if let Some((group, version)) =
+                    cluster.replication_group_id().zip(cluster.engine_version())
+                {
+                    member_versions
+                        .entry(group.to_string())
+                        .or_insert_with(|| version.to_string());
+                }
+            }
             found.extend(
                 page.cache_clusters()
                     .iter()
                     .filter_map(|c| cache_cluster_resource(c, ctx.region)),
             );
         }
+        apply_member_versions(&mut found, &member_versions);
 
         stream::iter(found)
             .map(|mut resource| {
@@ -153,6 +179,20 @@ mod tests {
                 .as_deref(),
             Some("memcache")
         );
+    }
+
+    #[test]
+    fn replication_group_takes_the_version_of_its_members() {
+        let group = ReplicationGroup::builder()
+            .arn("arn:aws:elasticache:eu-central-1:123456789012:replicationgroup:redis")
+            .replication_group_id("redis")
+            .engine("valkey")
+            .build();
+        let mut found = vec![replication_group_resource(&group, "eu-central-1").unwrap()];
+        let versions = BTreeMap::from([("redis".to_string(), "8.0.1".to_string())]);
+        apply_member_versions(&mut found, &versions);
+        assert_eq!(found[0].metadata["engine"], "valkey");
+        assert_eq!(found[0].metadata["engine_version"], "8.0.1");
     }
 
     #[test]

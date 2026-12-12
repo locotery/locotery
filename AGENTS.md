@@ -7,25 +7,24 @@ because Rust forced it.
 
 ## Project scope
 
-The product is an AWS Organization inventory, log analytics, security, and cost
-portal for a Ruby on Rails infrastructure spanning four stacks: `backplane`
-(shared tooling, central logs, where Locotery runs), `dev`, `stg`, and `prod`.
+The product is an AWS Organization inventory, security, and cost portal for a
+Ruby on Rails infrastructure spanning four stacks: `backplane` (shared tooling,
+central logs, where Locotery runs), `dev`, `stg`, and `prod`.
 
 **Current state:** milestones 1 and 2 are done: SQLite/Postgres, password + Entra ID
 sign-in, RBAC, stack filter, HTMX shell, and the AWS inventory (sync, history,
-tag compliance, UI). Log analytics, security and cost are **planned**. Check the
-code before assuming a module exists.
+tag compliance, UI). Security and cost are **planned**. Check the code before
+assuming a module exists. ALB and CloudFront access-log analytics is out of
+scope: another tool covers it.
 
 1. **Infrastructure (Phase 1, done):** inventory of `EC2`, `ECS`, `RDS`,
    `ElastiCache`, `S3`, `ALB`, `CloudFront`, `IAM`, and others via free
    `Describe*`/`List*` APIs, plus tag compliance and drift snapshots.
-2. **Analytics (Phase 2, planned):** stream ALB and CloudFront `.gz` access logs
-   from S3 and store hourly rollups (latency percentiles, 4xx/5xx rates, top
-   endpoints, cache hit ratios).
-3. **Security (Phase 3, planned):** local Rust rule checks against stored
-   inventory (open security groups, unencrypted storage, missing tags, permissive
-   IAM).
-4. **Cost (Phase 3, planned):** S3 Cost & Usage Reports and low-frequency
+2. **Security (Phase 2, in progress):** CVE matching and its `/security` page
+   are done (see "Vulnerability scan"). Still planned: local Rust rule checks
+   against stored inventory (open security groups, unencrypted storage, missing
+   tags, permissive IAM).
+3. **Cost (Phase 3, planned):** S3 Cost & Usage Reports and low-frequency
    `aws-sdk-costexplorer` snapshots mapped to stack and resource tags.
 
 ## Read this first
@@ -59,7 +58,7 @@ Agent Skills, read `SKILL.md` directly.
 
 These are hard limits for the planned AWS work:
 
-* **No AWS Athena.** Avoid per-TB scan costs. Parse S3 `.gz` logs directly in Rust.
+* **No AWS Athena.** Avoid per-TB scan costs.
 * **No AWS Resource Explorer or Config aggregators.** Use direct `Describe*`,
   `List*`, and `Get*` calls scoped to active regions.
 * **No Amazon Detective, GuardDuty, or Security Hub.** Evaluate posture locally
@@ -81,8 +80,7 @@ These are hard limits for the planned AWS work:
 * **Background jobs:** Loco workers (`src/workers/`). Dev runs them in-process
   (`BackgroundAsync`). Prod uses the Postgres-backed queue (`queue: kind: Postgres`)
   plus a `start --worker` process; there is no Redis. Recurring work is a Task plus
-  a `scheduler:` entry. Planned uses are AWS polling, S3 log ingestion, and rule
-  evaluation.
+  a `scheduler:` entry. Planned uses are AWS polling and rule evaluation.
 * **Settings:** the `settings:` block in `config/*.yaml` holds the AWS access
   settings (role name, external ID, default regions, required tags) and Entra
   config. It is parsed and validated at boot into `crate::settings::Settings`,
@@ -147,8 +145,6 @@ These are hard limits for the planned AWS work:
 │   └── workers/
 └── tests/                      # requests/, models/, tasks/, views/
 ```
-
-Planned: an S3 `.gz` log parser in `src/services/aws/` (M3).
 
 ## Coding conventions
 
@@ -217,6 +213,70 @@ Planned: an S3 `.gz` log parser in `src/services/aws/` (M3).
   it finish sends `HX-Trigger: inventory-synced` to refresh the table.
 * Tera 2 does not allow tuple indexing (`item.0`); view models use named fields.
 
+### Vulnerability scan (done)
+
+* **UI:** `/security` (any signed-in user, nav item "Security") lists open
+  findings ranked exploited-first, then by CVSS, with stack, severity,
+  exploited-only, text and "show resolved" filters. It follows the inventory
+  page's dual render: `index.html`, `_main.html` (HX-Target `security-main`, the
+  stack switcher) or `_results.html` (HX-Target `security-results`, the
+  filters and paging). `findings::Model::search` filters, ranks and pages in
+  Rust over the joined rows; counts above the table ignore the filters.
+  Admins get a "Scan now" button; the status panel polls
+  `/security/scan/{id}` every 2s while a scan is active, and the poll that sees
+  it finish sends `HX-Refresh` so the table and counts update.
+* **Triggers.** A scan runs (1) after every inventory sync, (2) from the "Scan
+  now" button, and (3) from `security:scan`. There is no scheduler entry of its
+  own: the hourly `inventory:sync` job already runs one. After a sync, the
+  inventory worker queues the scan (`workers::security_scan::queue_after_sync`);
+  the `inventory:sync` task, which the scheduler runs and which exits when
+  done, runs it inline instead (`run_after_sync`). A queued job from a
+  short-lived process would be lost and leave the guard held. No scan follows a
+  sync that failed outright or when `settings.security.enabled` is false.
+* **One scan at a time**, enforced like syncs by the unique
+  `scan_runs.active_guard`; a run older than an hour is presumed dead and
+  failed on the next start. A scan whose feeds partly failed ends `partial`;
+  its problems are on the run (`scan_runs.errors`). `scan::run(ctx, run_id)`
+  does nothing for a run that is no longer active, so a redelivered job cannot
+  scan twice. `scan::execute` is the untracked core; call `run` instead.
+* Scans are cheap after the first: NVD is only queried for components whose
+  cached lookup is older than `refresh_hours`, so the hourly scan mostly
+  re-evaluates the inventory.
+
+* **Feeds:** NVD API 2.0 (CVEs, CPE ranges, CVSS) and the CISA KEV catalog
+  (`kev` flag on `cve_records`). Settings under `settings.security`
+  (`enabled`, `nvd_api_key`, `refresh_hours`); `NVD_API_KEY` is optional but
+  raises the rate limit from 5 to 50 requests per 30 seconds.
+* **Pipeline** (`src/services/security/`): `component::components_for` turns a
+  stored resource into `vendor:product:version` components; `nvd` fetches
+  candidate CVEs per distinct component and stores them in `cve_records` and
+  `cve_ranges`; `scan::reconcile` evaluates every component against the stored
+  ranges and maintains `findings`. See "Triggers" above for what runs it.
+* **NVD's `cpeName` filter only returns candidates.** It also returns CVEs whose
+  vulnerable ranges exclude the version, so always evaluate ranges locally
+  (`version::Range::matches`). Only `vulnerable: true` application CPEs count.
+* **Findings carry how far to trust them:** `source` is `engine` (the service
+  reported the version) or `image-tag` (read from a container tag); `basis` is
+  `exact`, `range` or `all-versions` (NVD gave no bound, so every version
+  matches; treat as low confidence).
+* **A failed lookup never resolves findings.** A component whose NVD fetch
+  failed is left out of reconciliation, like a failed inventory scope. Findings
+  resolve only when the software left the resource or was evaluated against
+  fresh data and no longer matches. Findings reopen if a CVE matches again.
+* **Covered:** RDS and Aurora PostgreSQL, RDS MySQL and MariaDB, ElastiCache
+  redis, valkey and memcached (replication groups take the version of their
+  member clusters), and ECS task definition images whose tag pins a full
+  release of postgres, mysql, mariadb, redis, valkey, memcached or nginx.
+* **Not covered, on purpose:** Aurora MySQL (its version scheme does not map to
+  a MySQL release), Lambda managed runtimes (AWS patches them, so interpreter
+  CVEs would be false positives; runtime end-of-life is the useful signal), and
+  EC2 AMIs (no package data). Covering them needs another data source.
+* Tables are named plural because `create_table` pluralizes: a singular name
+  breaks later index statements.
+* **Adding a product:** map it in `component.rs` (`rds_product`,
+  `elasticache_product` or `image_product`) with the vendor and product NVD
+  uses; check them with the NVD CPE API first (Valkey is `lfprojects:valkey`).
+
 ### Accounts admin (done)
 
 * `/admin/accounts` (admin only): add, edit, pause (`enabled = false`: not
@@ -234,7 +294,7 @@ Planned: an S3 `.gz` log parser in `src/services/aws/` (M3).
 * Tests seed accounts with `seed_accounts` in `tests/requests/prepare_data.rs`;
   an empty install is the default state.
 
-### AWS access and log ingestion
+### AWS access
 
 1. **No static keys.** Never hardcode or store `AWS_ACCESS_KEY_ID` or
    `AWS_SECRET_ACCESS_KEY`. Locotery runs in `backplane` with an IAM task or pod
@@ -245,10 +305,6 @@ Planned: an S3 `.gz` log parser in `src/services/aws/` (M3).
    unchanged.
 3. **Account-to-stack mapping.** Keep explicit config that maps account IDs to
    `backplane`, `dev`, `stg`, and `prod`, with a color badge for each.
-4. **Streaming log rollups.** Stream `.gz` ALB and CloudFront logs from S3 through
-   `async-compression` or `flate2` without buffering whole files. Track processed
-   object keys or watermarks in the database. Persist hourly aggregates
-   (`log_rollups_hourly`), not raw per-request rows.
 
 ### Data model
 
@@ -277,6 +333,8 @@ Planned: an S3 `.gz` log parser in `src/services/aws/` (M3).
   `cargo loco task user:create email:you@example.com name:You password:... role:admin`
 * Change role or access: `cargo loco task user:role email:... role:admin active:false`
 * Sync the inventory now: `cargo loco task inventory:sync`
+* Scan the inventory for CVEs now: `cargo loco task security:scan` (a scan also
+  runs after every sync)
 * Generate SeaORM entities: `cargo loco db entities`
 * Start the web server: `cargo loco start`
 * Start the background worker: `cargo loco start --worker`
