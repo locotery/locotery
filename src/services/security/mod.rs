@@ -1,6 +1,7 @@
 pub mod component;
 pub mod kev;
 pub mod nvd;
+pub mod rules;
 pub mod scan;
 pub mod version;
 

@@ -9,6 +9,7 @@ pub mod cve_records;
 pub mod findings;
 pub mod resource_snapshots;
 pub mod resources;
+pub mod rule_findings;
 pub mod scan_runs;
 pub mod sync_runs;
 pub mod users;

@@ -226,6 +226,22 @@ impl Model {
         })
     }
 
+    /// How many findings are open on live resources, optionally in one stack.
+    ///
+    /// # Errors
+    ///
+    /// On a DB error.
+    pub async fn open_count(db: &DatabaseConnection, stack: Option<&str>) -> ModelResult<u64> {
+        let mut query = Entity::find()
+            .inner_join(resources::Entity)
+            .filter(Column::ResolvedAt.is_null())
+            .filter(resources::Column::DeletedAt.is_null());
+        if let Some(stack) = stack {
+            query = query.filter(resources::Column::Stack.eq(stack));
+        }
+        Ok(query.count(db).await?)
+    }
+
     /// When CVE data for any component was last fetched, or `None` when no
     /// scan has run yet.
     ///

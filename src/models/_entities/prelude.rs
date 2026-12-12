@@ -7,6 +7,7 @@ pub use super::cve_records::Entity as CveRecords;
 pub use super::findings::Entity as Findings;
 pub use super::resource_snapshots::Entity as ResourceSnapshots;
 pub use super::resources::Entity as Resources;
+pub use super::rule_findings::Entity as RuleFindings;
 pub use super::scan_runs::Entity as ScanRuns;
 pub use super::sync_runs::Entity as SyncRuns;
 pub use super::users::Entity as Users;

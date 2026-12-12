@@ -20,10 +20,10 @@ scope: another tool covers it.
 1. **Infrastructure (Phase 1, done):** inventory of `EC2`, `ECS`, `RDS`,
    `ElastiCache`, `S3`, `ALB`, `CloudFront`, `IAM`, and others via free
    `Describe*`/`List*` APIs, plus tag compliance and drift snapshots.
-2. **Security (Phase 2, in progress):** CVE matching and its `/security` page
-   are done (see "Vulnerability scan"). Still planned: local Rust rule checks
-   against stored inventory (open security groups, unencrypted storage, missing
-   tags, permissive IAM).
+2. **Security (Phase 2, done except IAM):** CVE matching and posture rules, both
+   on the `/security` page (see "Vulnerability scan" and "Posture rules").
+   Still planned: permissive IAM, which needs policy documents the inventory
+   does not collect yet.
 3. **Cost (Phase 3, planned):** S3 Cost & Usage Reports and low-frequency
    `aws-sdk-costexplorer` snapshots mapped to stack and resource tags.
 
@@ -276,6 +276,44 @@ These are hard limits for the planned AWS work:
 * **Adding a product:** map it in `component.rs` (`rds_product`,
   `elasticache_product` or `image_product`) with the vendor and product NVD
   uses; check them with the NVD CPE API first (Valkey is `lfprojects:valkey`).
+
+### Posture rules (done)
+
+* **What:** local checks over the stored inventory, no extra AWS calls beyond
+  collecting the facts. Each rule in `src/services/security/rules/` is a pure
+  `fn(&Subject) -> Option<Hit>` over one resource's metadata, with a severity,
+  a sentence and the raw evidence. Add one by writing the function plus a
+  `Rule` constant, listing it in `rules::ALL`, and unit-testing it with
+  `json!` metadata; its `service` decides which resources are loaded.
+* **Rules:** `sg-open-to-internet` (0.0.0.0/0 or ::/0 ingress: all traffic is
+  critical, a sensitive port such as SSH/RDP/databases is high, other ports
+  medium; 80/443 and ICMP are ignored), `rds-publicly-accessible`,
+  `rds-storage-unencrypted` (an aurora member is judged through its cluster),
+  `ebs-volume-unencrypted`, `s3-public-access-not-blocked` (bucket level only),
+  `elasticache-unencrypted`, and the two unapplied-update rules below.
+* **Unapplied updates:** the RDS collector adds `pending_maintenance` from
+  `DescribePendingMaintenanceActions` (matched by ARN) and the ElastiCache
+  collector adds `pending_updates` from `DescribeUpdateActions` (available
+  service updates that are not applied, scheduled or waiting; matched by
+  replication group or cluster id). `rds-pending-maintenance` is medium, high
+  once AWS has set a forced apply date. `elasticache-pending-update` takes AWS's
+  own severity and is raised one step once its recommended apply-by date has
+  passed. The inventory role needs `rds:DescribePendingMaintenanceActions` and
+  `elasticache:DescribeUpdateActions`; `ReadOnlyAccess` includes both. A role
+  without them fails the whole RDS or ElastiCache scope, which the inventory
+  leaves untouched.
+* **Findings** live in `rule_findings`, unique per resource and rule.
+  `rules::store::reconcile` runs at the start of every scan, so rules update
+  even when the NVD or CISA feeds fail. Every current resource is evaluated, so
+  a finding resolves as soon as no rule reports it (fixed, or the resource is
+  gone) and reopens if it returns. Unchanged findings only get `last_seen_at`
+  touched.
+* **UI:** `/security?view=rules` ("Misconfigurations & updates" tab, with open
+  counts on both tabs) lists them most severe first, with an evidence drawer
+  per finding. It shares the stack switcher, search, severity and "show
+  resolved" filters with the CVE tab; the filter form carries `view`.
+* **Not covered:** permissive IAM (no policy documents collected) and missing
+  tags (already on the inventory page).
 
 ### Accounts admin (done)
 

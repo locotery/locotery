@@ -5,7 +5,7 @@ use serde::Serialize;
 use super::inventory::utc;
 use crate::models::{
     findings::{Counts, Row},
-    scan_runs,
+    rule_findings, scan_runs,
 };
 
 const SUMMARY_CHARS: usize = 240;
@@ -73,6 +73,74 @@ impl FindingRowView {
             basis: row.finding.basis.clone(),
             first_seen: utc(row.finding.first_seen_at),
             resolved_at: row.finding.resolved_at.map(utc),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct RuleRowView {
+    pub rule_id: String,
+    pub title: String,
+    pub severity: String,
+    pub detail: String,
+    pub evidence: String,
+    pub resource_id: i64,
+    pub resource_name: String,
+    pub resource_type: String,
+    pub stack: String,
+    pub stack_color: String,
+    pub first_seen: String,
+    pub resolved_at: Option<String>,
+}
+
+impl RuleRowView {
+    #[must_use]
+    pub fn new(row: &rule_findings::Row, colors: &HashMap<String, String>) -> Self {
+        let resource = &row.resource;
+        Self {
+            rule_id: row.finding.rule_id.clone(),
+            title: row.finding.title.clone(),
+            severity: row.finding.severity.clone(),
+            detail: row.finding.detail.clone(),
+            evidence: serde_json::to_string_pretty(&row.finding.evidence).unwrap_or_default(),
+            resource_id: resource.id,
+            resource_name: resource.name.clone().unwrap_or_else(|| {
+                resource
+                    .arn
+                    .rsplit(['/', ':'])
+                    .next()
+                    .unwrap_or(&resource.arn)
+                    .to_string()
+            }),
+            resource_type: format!("{} / {}", resource.service, resource.resource_type),
+            stack: resource.stack.clone(),
+            stack_color: colors
+                .get(&resource.stack)
+                .cloned()
+                .unwrap_or_else(|| "#6b7280".to_string()),
+            first_seen: utc(row.finding.first_seen_at),
+            resolved_at: row.finding.resolved_at.map(utc),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct RuleCountsView {
+    pub total: usize,
+    pub critical: usize,
+    pub high: usize,
+    pub medium: usize,
+    pub low: usize,
+}
+
+impl From<&rule_findings::Counts> for RuleCountsView {
+    fn from(counts: &rule_findings::Counts) -> Self {
+        Self {
+            total: counts.total,
+            critical: counts.critical,
+            high: counts.high,
+            medium: counts.medium,
+            low: counts.low,
         }
     }
 }

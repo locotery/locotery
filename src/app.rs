@@ -19,7 +19,7 @@ use crate::{
     controllers, initializers,
     models::_entities::{
         component_lookups, cve_ranges, cve_records, findings, resource_snapshots, resources,
-        scan_runs, sync_runs, users,
+        rule_findings, scan_runs, sync_runs, users,
     },
     services::auth::entra::EntraClient,
     settings::Settings,
@@ -99,6 +99,7 @@ impl Hooks for App {
         tasks.register(tasks::user_delete::UserDelete);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
+        truncate_table(&ctx.db, rule_findings::Entity).await?;
         truncate_table(&ctx.db, scan_runs::Entity).await?;
         truncate_table(&ctx.db, findings::Entity).await?;
         truncate_table(&ctx.db, component_lookups::Entity).await?;

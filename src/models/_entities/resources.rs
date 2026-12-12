@@ -32,6 +32,8 @@ pub enum Relation {
     Findings,
     #[sea_orm(has_many = "super::resource_snapshots::Entity")]
     ResourceSnapshots,
+    #[sea_orm(has_many = "super::rule_findings::Entity")]
+    RuleFindings,
 }
 
 impl Related<super::findings::Entity> for Entity {
@@ -43,5 +45,11 @@ impl Related<super::findings::Entity> for Entity {
 impl Related<super::resource_snapshots::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ResourceSnapshots.def()
+    }
+}
+
+impl Related<super::rule_findings::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::RuleFindings.def()
     }
 }
