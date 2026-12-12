@@ -284,3 +284,26 @@ tr.deleted td {
 .row-actions details {
   min-width: 14rem;
 }
+
+.badge.sev-critical { background: #7f1d1d; color: #fff; }
+.badge.sev-high { background: #fee2e2; color: #7f1d1d; }
+.badge.sev-medium { background: #fef3c7; color: #78350f; }
+.badge.sev-low { background: #dbeafe; color: #1e3a8a; }
+.badge.sev-unknown { background: #f3f4f6; color: #374151; }
+.badge.sev-kev { background: #581c87; color: #fff; }
+
+.sev-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sev-summary .scan-note {
+  flex-basis: 100%;
+  color: var(--pico-muted-color);
+}
+
+.findings .cve-summary {
+  color: var(--pico-muted-color);
+}

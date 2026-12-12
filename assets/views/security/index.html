@@ -1,0 +1,9 @@
+{% extends "layouts/base.html" %}
+{% block title %}Security · Locotery{% endblock title %}
+{% block content %}
+<h1>Security</h1>
+{% include "security/_scan.html" %}
+<div id="security-main">
+  {% include "security/_main.html" %}
+</div>
+{% endblock content %}

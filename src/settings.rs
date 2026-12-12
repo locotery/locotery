@@ -15,6 +15,67 @@ pub struct Settings {
     pub entra: Option<EntraConfig>,
     #[serde(default)]
     pub aws: AwsConfig,
+    #[serde(default)]
+    pub security: SecurityConfig,
+}
+
+/// Where vulnerability data comes from and how often it is refreshed.
+#[derive(Clone, Deserialize)]
+pub struct SecurityConfig {
+    /// When false, a scan fails at once instead of calling NVD and CISA.
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
+    /// Optional NVD API key; raises the rate limit from 5 to 50 requests per
+    /// 30 seconds.
+    #[serde(default)]
+    pub nvd_api_key: Option<String>,
+    #[serde(default = "default_nvd_url")]
+    pub nvd_url: String,
+    #[serde(default = "default_kev_url")]
+    pub kev_url: String,
+    /// A component's CVE list is re-fetched when older than this.
+    #[serde(default = "default_refresh_hours")]
+    pub refresh_hours: i64,
+}
+
+fn default_nvd_url() -> String {
+    "https://services.nvd.nist.gov/rest/json/cves/2.0".to_string()
+}
+
+fn default_kev_url() -> String {
+    "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+        .to_string()
+}
+
+const fn default_refresh_hours() -> i64 {
+    24
+}
+
+impl Default for SecurityConfig {
+    fn default() -> Self {
+        Self {
+            enabled: default_enabled(),
+            nvd_api_key: None,
+            nvd_url: default_nvd_url(),
+            kev_url: default_kev_url(),
+            refresh_hours: default_refresh_hours(),
+        }
+    }
+}
+
+impl std::fmt::Debug for SecurityConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SecurityConfig")
+            .field("enabled", &self.enabled)
+            .field(
+                "nvd_api_key",
+                &self.nvd_api_key.as_ref().map(|_| "<redacted>"),
+            )
+            .field("nvd_url", &self.nvd_url)
+            .field("kev_url", &self.kev_url)
+            .field("refresh_hours", &self.refresh_hours)
+            .finish()
+    }
 }
 
 /// How Locotery reaches each account: it runs in `backplane` with an IAM task
@@ -132,6 +193,11 @@ impl Settings {
         if self.aws.role_name.trim().is_empty() {
             return Err(Error::string("settings.aws.role_name must not be empty"));
         }
+        if self.security.refresh_hours < 1 {
+            return Err(Error::string(
+                "settings.security.refresh_hours must be at least 1",
+            ));
+        }
         if let Some(entra) = self.enabled_entra() {
             let blank = [
                 ("tenant_id", &entra.tenant_id),
@@ -169,6 +235,7 @@ mod tests {
         Settings {
             entra: None,
             aws: AwsConfig::default(),
+            security: SecurityConfig::default(),
         }
     }
 

@@ -3776,6 +3776,7 @@ dependencies = [
  "migration",
  "openidconnect",
  "regex",
+ "reqwest",
  "sea-orm",
  "serde",
  "serde_json",

@@ -10,4 +10,6 @@ pub mod admin_users;
 
 pub mod inventory;
 
+pub mod security;
+
 pub mod admin_accounts;

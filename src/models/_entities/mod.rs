@@ -3,7 +3,12 @@
 pub mod prelude;
 
 pub mod accounts;
+pub mod component_lookups;
+pub mod cve_ranges;
+pub mod cve_records;
+pub mod findings;
 pub mod resource_snapshots;
 pub mod resources;
+pub mod scan_runs;
 pub mod sync_runs;
 pub mod users;

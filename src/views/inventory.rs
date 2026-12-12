@@ -13,7 +13,8 @@ use crate::{
     settings::Settings,
 };
 
-fn utc(at: chrono::DateTime<chrono::FixedOffset>) -> String {
+#[must_use]
+pub fn utc(at: chrono::DateTime<chrono::FixedOffset>) -> String {
     at.to_utc().format("%Y-%m-%d %H:%M UTC").to_string()
 }
 

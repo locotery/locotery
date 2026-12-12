@@ -17,7 +17,10 @@ use std::sync::Arc;
 
 use crate::{
     controllers, initializers,
-    models::_entities::{resource_snapshots, resources, sync_runs, users},
+    models::_entities::{
+        component_lookups, cve_ranges, cve_records, findings, resource_snapshots, resources,
+        scan_runs, sync_runs, users,
+    },
     services::auth::entra::EntraClient,
     settings::Settings,
     tasks,
@@ -69,6 +72,7 @@ impl Hooks for App {
         AppRoutes::with_default_routes() // controller routes below
             .add_route(controllers::admin_accounts::routes())
             .add_route(controllers::inventory::routes())
+            .add_route(controllers::security::routes())
             .add_route(controllers::admin_users::routes())
             .add_route(controllers::dashboard::routes())
             .add_route(controllers::passwords::routes())
@@ -79,6 +83,9 @@ impl Hooks for App {
         queue
             .register(crate::workers::inventory_sync::Worker::build(ctx))
             .await?;
+        queue
+            .register(crate::workers::security_scan::Worker::build(ctx))
+            .await?;
         Ok(())
     }
 
@@ -86,11 +93,17 @@ impl Hooks for App {
     fn register_tasks(tasks: &mut Tasks) {
         tasks.register(tasks::user_role::UserRole);
         tasks.register(tasks::inventory_sync::InventorySync);
+        tasks.register(tasks::security_scan::SecurityScan);
         // tasks-inject (do not remove)
         tasks.register(tasks::user_create::UserCreate);
         tasks.register(tasks::user_delete::UserDelete);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
+        truncate_table(&ctx.db, scan_runs::Entity).await?;
+        truncate_table(&ctx.db, findings::Entity).await?;
+        truncate_table(&ctx.db, component_lookups::Entity).await?;
+        truncate_table(&ctx.db, cve_ranges::Entity).await?;
+        truncate_table(&ctx.db, cve_records::Entity).await?;
         truncate_table(&ctx.db, resource_snapshots::Entity).await?;
         truncate_table(&ctx.db, resources::Entity).await?;
         truncate_table(&ctx.db, sync_runs::Entity).await?;

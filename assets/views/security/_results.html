@@ -1,0 +1,53 @@
+<p class="result-count"><small>{{ total }} finding{% if total != 1 %}s{% endif %}</small></p>
+<figure>
+  <table class="striped findings">
+    <thead>
+      <tr><th>CVE</th><th>Resource</th><th>Software</th><th>Seen</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr {% if row.resolved_at %}class="deleted"{% endif %}>
+        <td>
+          <a href="{{ row.nvd_url }}" target="_blank" rel="noopener noreferrer"><strong>{{ row.cve_id }}</strong></a><br>
+          <span class="badge sev-{{ row.severity }}">{{ row.severity }}{% if row.cvss %} · {{ row.cvss }}{% endif %}</span>
+          {% if row.known_exploited %}<span class="badge sev-kev" title="Listed by CISA as exploited in the wild{% if row.kev_due_date %}; remediation due {{ row.kev_due_date }}{% endif %}">exploited</span>{% endif %}
+          {% if row.ransomware %}<span class="badge sev-kev" title="Known use in ransomware campaigns">ransomware</span>{% endif %}
+          {% if row.resolved_at %}<span class="badge ok">resolved {{ row.resolved_at }}</span>{% endif %}
+          {% if row.summary %}<br><small class="cve-summary">{{ row.summary }}</small>{% endif %}
+        </td>
+        <td>
+          <span class="stack-dot" style="background: {{ row.stack_color }}"></span><a href="/inventory/{{ row.resource_id }}">{{ row.resource_name }}</a><br>
+          <small>{{ row.stack }}</small>
+        </td>
+        <td>
+          <code>{{ row.component }}</code><br>
+          {% if row.source == "image-tag" %}<span class="badge warn" title="Read from a container image tag; the running version may differ">image tag</span>{% endif %}
+          {% if row.basis == "all-versions" %}<span class="badge warn" title="NVD lists no version bound, so every version matches">all versions</span>{% endif %}
+        </td>
+        <td><small>{{ row.first_seen }}</small></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">
+        {% if counts.total > 0 %}
+          No findings match the filters.
+        {% elif not has_accounts %}
+          No AWS accounts are set up yet.
+          {% if is_admin %}<a href="/admin/accounts">Add an AWS account</a> to start the inventory.{% else %}Ask an admin to add one.{% endif %}
+        {% elif not last_scan %}
+          No scan has run yet. It runs daily; to start one now, run <code>cargo loco task security:scan</code>.
+        {% else %}
+          No open CVE findings for the engines and images in the inventory.
+        {% endif %}
+      </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+
+{% if pages > 1 %}
+<nav class="pagination" aria-label="Pages" hx-disinherit="hx-include">
+  {% if prev_url %}<a href="{{ prev_url }}" hx-get="{{ prev_url }}" hx-target="#security-results" hx-push-url="true">‹ Previous</a>{% else %}<span></span>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if next_url %}<a href="{{ next_url }}" hx-get="{{ next_url }}" hx-target="#security-results" hx-push-url="true">Next ›</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
