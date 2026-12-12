@@ -15,10 +15,11 @@ use crate::{
         scan_runs::{self, StartOutcome},
         users,
     },
+    services::security::rules::store,
     views::{
         inventory::{StackLink, utc},
         layout::CurrentUserView,
-        security::{CountsView, FindingRowView, RuleCountsView, RuleRowView, ScanRunView},
+        security::{CountsView, FindingRowView, GapView, RuleCountsView, RuleRowView, ScanRunView},
     },
     workers::security_scan,
 };
@@ -225,6 +226,15 @@ pub async fn index(
         View::Rules => rules_listing(&ctx.db, &params, stack_name.clone(), &colors).await?,
     };
 
+    let gaps: Vec<GapView> = if view == View::Rules {
+        store::coverage_gaps(&ctx.db, chrono::Utc::now())
+            .await?
+            .iter()
+            .map(GapView::from)
+            .collect()
+    } else {
+        Vec::new()
+    };
     let last_scan = findings::Model::last_scanned(&ctx.db).await?;
     let latest_run = scan_runs::Model::latest(&ctx.db).await?;
     let stack_param = stack.as_param().to_string();
@@ -270,6 +280,7 @@ pub async fn index(
                 "view": view.as_param(),
                 "results_template": view.results_template(),
                 "tabs": tabs,
+                "gaps": gaps,
                 "stack_filter": stack_param,
                 "stack_links": StackLink::list(&accounts, &stack, |name| {
                     format!("/security?{}", params.query_string(name, None))

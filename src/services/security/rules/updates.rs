@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
-use super::{Hit, Rule, Severity, Subject};
+use super::{Blind, Hit, Rule, Severity, Subject};
 
 fn time(value: &Value) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(value.as_str()?)
@@ -56,11 +56,20 @@ fn rds_pending_maintenance(subject: &Subject<'_>) -> Option<Hit> {
     })
 }
 
+fn rds_blind(subject: &Subject<'_>) -> bool {
+    subject.is("rds", &["db-instance", "db-cluster"])
+        && subject.metadata["pending_maintenance"].is_null()
+}
+
 pub const RDS_PENDING_MAINTENANCE: Rule = Rule {
     id: "rds-pending-maintenance",
     title: "RDS has unapplied maintenance",
     service: "rds",
     check: rds_pending_maintenance,
+    blind: Some(Blind {
+        when: rds_blind,
+        permission: "rds:DescribePendingMaintenanceActions",
+    }),
 };
 
 fn update_severity(label: Option<&str>) -> Severity {
@@ -116,11 +125,20 @@ fn elasticache_pending_update(subject: &Subject<'_>) -> Option<Hit> {
     })
 }
 
+fn elasticache_blind(subject: &Subject<'_>) -> bool {
+    subject.is("elasticache", &["replication-group", "cache-cluster"])
+        && subject.metadata["pending_updates"].is_null()
+}
+
 pub const ELASTICACHE_PENDING_UPDATE: Rule = Rule {
     id: "elasticache-pending-update",
     title: "ElastiCache has unapplied service updates",
     service: "elasticache",
     check: elasticache_pending_update,
+    blind: Some(Blind {
+        when: elasticache_blind,
+        permission: "elasticache:DescribeUpdateActions",
+    }),
 };
 
 #[cfg(test)]
@@ -238,6 +256,48 @@ mod tests {
         )
         .unwrap();
         assert_eq!(hit.severity, Severity::Critical);
+    }
+
+    #[test]
+    fn a_resource_whose_updates_were_never_collected_is_blind_not_clean() {
+        let blind = RDS_PENDING_MAINTENANCE.blind.as_ref().unwrap();
+        let probe = |service: &'static str, kind: &'static str, metadata: &Value| {
+            (blind.when)(&Subject {
+                service,
+                resource_type: kind,
+                metadata,
+                now: now(),
+            })
+        };
+        assert!(probe(
+            "rds",
+            "db-instance",
+            &json!({"pending_maintenance": null})
+        ));
+        assert!(
+            probe("rds", "db-cluster", &json!({})),
+            "an old row without the key is unknown too"
+        );
+        assert!(!probe(
+            "rds",
+            "db-instance",
+            &json!({"pending_maintenance": []})
+        ));
+        assert!(
+            !probe("rds", "db-subnet-group", &json!({})),
+            "other resource types are not its business"
+        );
+        assert_eq!(blind.permission, "rds:DescribePendingMaintenanceActions");
+
+        let cache = ELASTICACHE_PENDING_UPDATE.blind.as_ref().unwrap();
+        let metadata = json!({"pending_updates": null});
+        assert!((cache.when)(&Subject {
+            service: "elasticache",
+            resource_type: "replication-group",
+            metadata: &metadata,
+            now: now(),
+        }));
+        assert_eq!(cache.permission, "elasticache:DescribeUpdateActions");
     }
 
     #[test]

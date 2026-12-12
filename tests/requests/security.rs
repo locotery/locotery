@@ -412,3 +412,41 @@ async fn the_rules_view_lists_misconfigurations_and_updates_most_severe_first() 
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn the_rules_view_names_the_permission_a_blind_check_needs() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        seed::<App>(&ctx).await.unwrap();
+        seed_accounts(&ctx).await;
+        let now = Utc::now().fixed_offset();
+        resources::ActiveModel {
+            account_id: Set("000000000002".to_string()),
+            stack: Set("dev".to_string()),
+            region: Set("eu-central-1".to_string()),
+            service: Set("rds".to_string()),
+            resource_type: Set("db-instance".to_string()),
+            arn: Set("arn:aws:rds:eu-central-1:000000000002:db:blind".to_string()),
+            name: Set(Some("blind".to_string())),
+            tags: Set(json!({})),
+            metadata: Set(json!({"pending_maintenance": null})),
+            metadata_hash: Set("h".to_string()),
+            first_seen_at: Set(now),
+            last_seen_at: Set(now),
+            ..Default::default()
+        }
+        .insert(&ctx.db)
+        .await
+        .unwrap();
+        sign_in_as(&mut request, &ctx, VIEWER_EMAIL).await;
+
+        let rules = request.get("/security?view=rules").await.text();
+        assert!(rules.contains("cannot see every resource"));
+        assert!(rules.contains("rds:DescribePendingMaintenanceActions"));
+        assert!(rules.contains("RDS has unapplied maintenance: 1 resource;"));
+
+        let vulnerabilities = request.get("/security").await.text();
+        assert!(!vulnerabilities.contains("cannot see every resource"));
+    })
+    .await;
+}

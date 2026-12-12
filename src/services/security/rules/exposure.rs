@@ -118,6 +118,7 @@ pub const SECURITY_GROUP_OPEN: Rule = Rule {
     title: "Security group open to the internet",
     service: "ec2",
     check: security_group_open,
+    blind: None,
 };
 
 fn rds_public(subject: &Subject<'_>) -> Option<Hit> {
@@ -138,6 +139,7 @@ pub const RDS_PUBLIC: Rule = Rule {
     title: "RDS instance is publicly accessible",
     service: "rds",
     check: rds_public,
+    blind: None,
 };
 
 const PUBLIC_ACCESS_FLAGS: [&str; 4] = [
@@ -183,6 +185,7 @@ pub const S3_PUBLIC_ACCESS_NOT_BLOCKED: Rule = Rule {
     title: "S3 bucket does not block public access",
     service: "s3",
     check: s3_public_access_not_blocked,
+    blind: None,
 };
 
 #[cfg(test)]
