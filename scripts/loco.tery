@@ -1,0 +1,19 @@
+podman stop locotery
+podman rm locotery
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+eval "$(aws configure export-credentials --profile map-bp --format env)"
+# podman pull docker.io/locotery/locotery:edge
+podman run --rm --pull always -d --name locotery -p 5150:5150 \
+  --user "$(id -u):$(id -g)" -v "$PWD/.dev:/data" \
+  -e LOCO_ENV=development \
+  -e BINDING=0.0.0.0 \
+  -e DATABASE_URL='sqlite:///data/locotery_development.sqlite?mode=rwc' \
+  -e SESSION_SECRET="$(openssl rand -base64 64 | tr -d '\n')" \
+  -e AWS_REGION=eu-central-1 \
+  -e AWS_ACCESS_KEY_ID \
+  -e AWS_SECRET_ACCESS_KEY \
+  -e AWS_SESSION_TOKEN \
+  -v "$HOME/.aws:/app/.aws:ro" \
+  locotery:test
+#  docker.io/locotery/locotery:edge 
+podman system prune -af
