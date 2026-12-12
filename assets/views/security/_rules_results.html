@@ -1,0 +1,50 @@
+<p class="result-count"><small>{{ total }} finding{% if total != 1 %}s{% endif %}</small></p>
+<figure>
+  <table class="striped findings">
+    <thead>
+      <tr><th>Finding</th><th>Resource</th><th>Seen</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr {% if row.resolved_at %}class="deleted"{% endif %}>
+        <td>
+          <span class="badge sev-{{ row.severity }}">{{ row.severity }}</span>
+          <strong>{{ row.title }}</strong>
+          {% if row.resolved_at %}<span class="badge ok">resolved {{ row.resolved_at }}</span>{% endif %}<br>
+          <small class="cve-summary">{{ row.detail }}</small>
+          <details class="evidence">
+            <summary><small>Evidence · <code>{{ row.rule_id }}</code></small></summary>
+            <pre>{{ row.evidence }}</pre>
+          </details>
+        </td>
+        <td>
+          <span class="stack-dot" style="background: {{ row.stack_color }}"></span><a href="/inventory/{{ row.resource_id }}">{{ row.resource_name }}</a><br>
+          <small>{{ row.stack }} · {{ row.resource_type }}</small>
+        </td>
+        <td><small>{{ row.first_seen }}</small></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">
+        {% if counts.total > 0 %}
+          No findings match the filters.
+        {% elif not has_accounts %}
+          No AWS accounts are set up yet.
+          {% if is_admin %}<a href="/admin/accounts">Add an AWS account</a> to start the inventory.{% else %}Ask an admin to add one.{% endif %}
+        {% elif not last_scan %}
+          No scan has run yet. One runs after every inventory sync; to start one now, run <code>cargo loco task security:scan</code>.
+        {% else %}
+          No open findings: none of the checked resources is misconfigured or waiting for an update.
+        {% endif %}
+      </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</figure>
+
+{% if pages > 1 %}
+<nav class="pagination" aria-label="Pages" hx-disinherit="hx-include">
+  {% if prev_url %}<a href="{{ prev_url }}" hx-get="{{ prev_url }}" hx-target="#security-results" hx-push-url="true">‹ Previous</a>{% else %}<span></span>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if next_url %}<a href="{{ next_url }}" hx-get="{{ next_url }}" hx-target="#security-results" hx-push-url="true">Next ›</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}

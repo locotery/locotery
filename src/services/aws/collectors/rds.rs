@@ -1,9 +1,11 @@
+use std::collections::BTreeMap;
+
 use async_trait::async_trait;
 use aws_sdk_rds::{
     Client,
-    types::{DbCluster, DbInstance, Tag},
+    types::{DbCluster, DbInstance, PendingMaintenanceAction, Tag},
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::services::aws::collector::{
     CollectContext, CollectError, CollectResult, Collector, NewResource, name_from_tags, tags_from,
@@ -45,6 +47,7 @@ pub fn instance_resource(i: &DbInstance, region: &str) -> Option<NewResource> {
             "vpc_id": i.db_subnet_group().and_then(|g| g.vpc_id()),
             "cluster_identifier": i.db_cluster_identifier(),
             "auto_minor_version_upgrade": i.auto_minor_version_upgrade(),
+            "pending_maintenance": [],
         }),
     })
 }
@@ -73,8 +76,31 @@ pub fn cluster_resource(c: &DbCluster, region: &str) -> Option<NewResource> {
             "backup_retention_days": c.backup_retention_period(),
             "endpoint": c.endpoint(),
             "reader_endpoint": c.reader_endpoint(),
+            "pending_maintenance": [],
         }),
     })
+}
+
+/// One update RDS has announced for a resource and not yet applied.
+#[must_use]
+pub fn pending_action_json(action: &PendingMaintenanceAction) -> Value {
+    json!({
+        "action": action.action(),
+        "description": action.description(),
+        "opt_in_status": action.opt_in_status(),
+        "current_apply_date": action.current_apply_date().map(ToString::to_string),
+        "auto_applied_after": action.auto_applied_after_date().map(ToString::to_string),
+        "forced_apply_date": action.forced_apply_date().map(ToString::to_string),
+    })
+}
+
+/// Records each resource's pending maintenance, matched by ARN.
+fn apply_pending_maintenance(found: &mut [NewResource], pending: &BTreeMap<String, Vec<Value>>) {
+    for resource in found {
+        if let Some(actions) = pending.get(&resource.arn) {
+            resource.metadata["pending_maintenance"] = Value::Array(actions.clone());
+        }
+    }
 }
 
 #[async_trait]
@@ -112,6 +138,29 @@ impl Collector for Rds {
                     .filter_map(|c| cluster_resource(c, ctx.region)),
             );
         }
+
+        let mut pending: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+        let mut pages = client
+            .describe_pending_maintenance_actions()
+            .into_paginator()
+            .send();
+        while let Some(page) = pages
+            .try_next()
+            .await
+            .map_err(|e| CollectError::api("rds:DescribePendingMaintenanceActions", &e))?
+        {
+            for entry in page.pending_maintenance_actions() {
+                if let Some(arn) = entry.resource_identifier() {
+                    pending.entry(arn.to_string()).or_default().extend(
+                        entry
+                            .pending_maintenance_action_details()
+                            .iter()
+                            .map(pending_action_json),
+                    );
+                }
+            }
+        }
+        apply_pending_maintenance(&mut found, &pending);
         Ok(found)
     }
 }
@@ -137,5 +186,35 @@ mod tests {
         assert_eq!(r.tags["Environment"], "prod");
         assert!(instance_resource(&DbInstance::builder().build(), "r").is_none());
         assert!(cluster_resource(&DbCluster::builder().build(), "r").is_none());
+    }
+
+    #[test]
+    fn pending_maintenance_is_attached_to_the_resource_it_names() {
+        let arn = "arn:aws:rds:eu-central-1:123456789012:db:main";
+        let instance = DbInstance::builder().db_instance_arn(arn).build();
+        let other = DbInstance::builder()
+            .db_instance_arn("arn:aws:rds:eu-central-1:123456789012:db:other")
+            .build();
+        let mut found = vec![
+            instance_resource(&instance, "eu-central-1").unwrap(),
+            instance_resource(&other, "eu-central-1").unwrap(),
+        ];
+        assert_eq!(found[0].metadata["pending_maintenance"], json!([]));
+
+        let action = PendingMaintenanceAction::builder()
+            .action("system-update")
+            .description("New OS patch")
+            .opt_in_status("next-maintenance")
+            .forced_apply_date(aws_sdk_rds::primitives::DateTime::from_secs(1_798_761_600))
+            .build();
+        let pending = BTreeMap::from([(arn.to_string(), vec![pending_action_json(&action)])]);
+        apply_pending_maintenance(&mut found, &pending);
+
+        let applied = &found[0].metadata["pending_maintenance"][0];
+        assert_eq!(applied["action"], "system-update");
+        assert_eq!(applied["opt_in_status"], "next-maintenance");
+        assert_eq!(applied["forced_apply_date"], "2027-01-01T00:00:00Z");
+        assert_eq!(applied["current_apply_date"], Value::Null);
+        assert_eq!(found[1].metadata["pending_maintenance"], json!([]));
     }
 }

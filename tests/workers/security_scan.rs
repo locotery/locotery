@@ -130,3 +130,44 @@ async fn a_disabled_scanner_fails_the_run_and_a_finished_run_is_not_rerun() {
         "a redelivered job does not rerun it"
     );
 }
+
+#[tokio::test]
+#[serial]
+async fn rules_are_checked_even_when_the_feeds_fail() {
+    use locotery::models::_entities::{resources, rule_findings};
+    use sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait};
+
+    let boot = boot_test::<App>().await.unwrap();
+    let ctx = &boot.app_context;
+    enable_scanning(ctx);
+    let now = chrono::Utc::now().fixed_offset();
+    resources::ActiveModel {
+        account_id: Set("111111111111".to_string()),
+        stack: Set("dev".to_string()),
+        region: Set("eu-central-1".to_string()),
+        service: Set("ec2".to_string()),
+        resource_type: Set("volume".to_string()),
+        arn: Set("arn:aws:ec2:eu-central-1:111111111111:volume/vol-1".to_string()),
+        name: Set(Some("vol-1".to_string())),
+        tags: Set(serde_json::json!({})),
+        metadata: Set(serde_json::json!({"encrypted": false})),
+        metadata_hash: Set("h".to_string()),
+        first_seen_at: Set(now),
+        last_seen_at: Set(now),
+        ..Default::default()
+    }
+    .insert(&ctx.db)
+    .await
+    .unwrap();
+    let sync = finished_sync(ctx, RunStatus::Succeeded).await;
+
+    let run = security_scan::run_after_sync(ctx, sync)
+        .await
+        .unwrap()
+        .expect("a scan was due");
+    assert_eq!(run.status, "partial", "the CISA feed was unreachable");
+
+    let stored = rule_findings::Entity::find().all(&ctx.db).await.unwrap();
+    assert_eq!(stored.len(), 1);
+    assert_eq!(stored[0].rule_id, "ebs-volume-unencrypted");
+}

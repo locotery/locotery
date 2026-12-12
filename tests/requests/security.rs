@@ -3,7 +3,7 @@ use loco_rs::{app::AppContext, testing::prelude::*};
 use locotery::{
     app::App,
     models::{
-        _entities::{component_lookups, cve_records, findings, resources},
+        _entities::{component_lookups, cve_records, findings, resources, rule_findings},
         scan_runs::{self, StartOutcome},
     },
 };
@@ -289,6 +289,126 @@ async fn an_active_scan_polls_and_blocks_a_second_start() {
 
         let poll = request.get(&format!("/security/scan/{}", active.id)).await;
         assert!(poll.maybe_header("hx-refresh").is_none(), "still running");
+    })
+    .await;
+}
+
+async fn rule_finding(
+    ctx: &AppContext,
+    resource_id: i64,
+    rule_id: &str,
+    severity: &str,
+    detail: &str,
+    resolved: bool,
+) {
+    let now = Utc::now().fixed_offset();
+    rule_findings::ActiveModel {
+        resource_id: Set(resource_id),
+        rule_id: Set(rule_id.to_string()),
+        severity: Set(severity.to_string()),
+        title: Set(format!("Title of {rule_id}")),
+        detail: Set(detail.to_string()),
+        evidence: Set(json!({"k": rule_id})),
+        first_seen_at: Set(now),
+        last_seen_at: Set(now),
+        resolved_at: Set(resolved.then_some(now)),
+        ..Default::default()
+    }
+    .insert(&ctx.db)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[serial]
+async fn the_rules_view_lists_misconfigurations_and_updates_most_severe_first() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        seed_findings(&ctx).await;
+        let dev = resource(&ctx, "dev", "dev-cache").await;
+        let prod = resource(&ctx, "prod", "prod-cache").await;
+        rule_finding(
+            &ctx,
+            dev,
+            "elasticache-pending-update",
+            "medium",
+            "1 unapplied service update: u1",
+            false,
+        )
+        .await;
+        rule_finding(
+            &ctx,
+            prod,
+            "sg-open-to-internet",
+            "critical",
+            "Open to the internet: all traffic",
+            false,
+        )
+        .await;
+        rule_finding(
+            &ctx,
+            dev,
+            "ebs-volume-unencrypted",
+            "medium",
+            "The volume is not encrypted",
+            true,
+        )
+        .await;
+        sign_in_as(&mut request, &ctx, VIEWER_EMAIL).await;
+
+        let default = request.get("/security").await.text();
+        assert!(
+            default.contains("CVE-2026-0001"),
+            "the default view is vulnerabilities"
+        );
+        assert!(default.contains("Misconfigurations &amp; updates"));
+
+        let page = request.get("/security?view=rules").await;
+        page.assert_status_ok();
+        let body = page.text();
+        assert!(!body.contains("CVE-2026-0001"));
+        let position = |needle: &str| body.find(needle).unwrap_or_else(|| panic!("no {needle}"));
+        assert!(
+            position("Open to the internet: all traffic") < position("1 unapplied service update"),
+            "critical before medium"
+        );
+        assert!(
+            !body.contains("The volume is not encrypted"),
+            "resolved is hidden"
+        );
+        assert!(body.contains("2 findings"));
+        assert!(
+            body.contains(r#"name="view" value="rules""#),
+            "filters keep the view"
+        );
+        assert!(!body.contains("Actively exploited only"));
+
+        let resolved = request.get("/security?view=rules&resolved=1").await.text();
+        assert!(resolved.contains("The volume is not encrypted"));
+
+        let critical = request
+            .get("/security?view=rules&severity=critical")
+            .await
+            .text();
+        assert!(
+            critical.contains("sg-open-to-internet")
+                && !critical.contains("elasticache-pending-update")
+        );
+
+        let dev_only = request.get("/security?view=rules&stack=dev").await.text();
+        assert!(dev_only.contains("dev-cache") && !dev_only.contains("prod-cache"));
+
+        let partial = request
+            .get("/security?view=rules&q=elasticache")
+            .add_header("hx-request", "true")
+            .add_header("hx-target", "security-results")
+            .await;
+        partial.assert_status_ok();
+        let body = partial.text();
+        assert!(!body.contains("<html") && body.contains("elasticache-pending-update"));
+        assert!(!body.contains("sg-open-to-internet"));
+
+        let nothing = request.get("/security?view=rules&q=zzz").await.text();
+        assert!(nothing.contains("No findings match the filters"));
     })
     .await;
 }

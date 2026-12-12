@@ -8,6 +8,7 @@ use super::{
     component::{Component, Source, components_for},
     kev::{self, KevEntry},
     nvd::{CveRecord, NvdClient},
+    rules,
     version::{Basis, Range, Version},
 };
 use crate::{
@@ -50,6 +51,7 @@ pub struct Summary {
     pub reopened: usize,
     pub resolved: usize,
     pub open_total: usize,
+    pub rules: super::rules::store::Outcome,
     pub errors: Vec<String>,
 }
 
@@ -505,6 +507,7 @@ pub async fn execute(ctx: &AppContext) -> Result<Summary> {
         ));
     }
     let db = &ctx.db;
+    let rules = rules::store::reconcile(db, now()).await?;
     let (resources_scanned, components) = resource_components(db).await?;
     let distinct: BTreeMap<ComponentKey, Component> = components
         .iter()
@@ -530,6 +533,7 @@ pub async fn execute(ctx: &AppContext) -> Result<Summary> {
         reopened: reconciled.reopened,
         resolved: reconciled.resolved,
         open_total: reconciled.open_total,
+        rules,
         errors,
     })
 }

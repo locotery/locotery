@@ -307,3 +307,14 @@ tr.deleted td {
 .findings .cve-summary {
   color: var(--pico-muted-color);
 }
+
+.view-tabs {
+  margin-top: -0.25rem;
+}
+
+.findings .evidence pre {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  max-height: 14rem;
+  overflow: auto;
+}
