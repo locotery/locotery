@@ -14,6 +14,6 @@ podman run --rm --pull always -d --name locotery -p 5150:5150 \
   -e AWS_SECRET_ACCESS_KEY \
   -e AWS_SESSION_TOKEN \
   -v "$HOME/.aws:/app/.aws:ro" \
-  locotery:test
-#  docker.io/locotery/locotery:edge 
+  docker.io/locotery/locotery:edge 
+#  locotery:test
 podman system prune -af
