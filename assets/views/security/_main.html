@@ -15,6 +15,17 @@
 </nav>
 
 {% if view == "rules" %}
+{% if gaps | length > 0 %}
+<article class="notice coverage-gap">
+  <strong>Some checks cannot see every resource.</strong>
+  Their findings are left as they were, not closed, until the inventory role can read the data:
+  <ul>
+    {% for gap in gaps %}
+    <li>{{ gap.title }}: {{ gap.resources }} resource{% if gap.resources != 1 %}s{% endif %}; grant <code>{{ gap.permission }}</code></li>
+    {% endfor %}
+  </ul>
+</article>
+{% endif %}
 <p class="sev-summary">
   <strong>{{ counts.total }}</strong> open finding{% if counts.total != 1 %}s{% endif %}
   {% if counts.critical > 0 %}<span class="badge sev-critical">{{ counts.critical }} critical</span>{% endif %}

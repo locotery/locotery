@@ -298,10 +298,17 @@ These are hard limits for the planned AWS work:
   replication group or cluster id). `rds-pending-maintenance` is medium, high
   once AWS has set a forced apply date. `elasticache-pending-update` takes AWS's
   own severity and is raised one step once its recommended apply-by date has
-  passed. The inventory role needs `rds:DescribePendingMaintenanceActions` and
-  `elasticache:DescribeUpdateActions`; `ReadOnlyAccess` includes both. A role
-  without them fails the whole RDS or ElastiCache scope, which the inventory
-  leaves untouched.
+  passed.
+* **These two calls are optional.** The inventory role may not allow
+  `rds:DescribePendingMaintenanceActions` or `elasticache:DescribeUpdateActions`
+  (a custom role will not unless granted them), and a denied call must never
+  fail the RDS or ElastiCache scope. The collector then stores `null` for
+  `pending_maintenance` / `pending_updates`, where `[]` means "asked, nothing
+  pending". A rule declares what it cannot see with `Rule::blind`; for a blind
+  resource its findings are neither opened nor resolved (not seeing a problem is
+  not the same as it being fixed), and the rules tab lists the missing
+  permission and how many resources it affects. A row collected before the
+  field existed also reads as unknown until the next sync.
 * **Findings** live in `rule_findings`, unique per resource and rule.
   `rules::store::reconcile` runs at the start of every scan, so rules update
   even when the NVD or CISA feeds fail. Every current resource is evaluated, so

@@ -3,9 +3,12 @@ use std::collections::HashMap;
 use serde::Serialize;
 
 use super::inventory::utc;
-use crate::models::{
-    findings::{Counts, Row},
-    rule_findings, scan_runs,
+use crate::{
+    models::{
+        findings::{Counts, Row},
+        rule_findings, scan_runs,
+    },
+    services::security::rules::store::Gap,
 };
 
 const SUMMARY_CHARS: usize = 240;
@@ -120,6 +123,24 @@ impl RuleRowView {
                 .unwrap_or_else(|| "#6b7280".to_string()),
             first_seen: utc(row.finding.first_seen_at),
             resolved_at: row.finding.resolved_at.map(utc),
+        }
+    }
+}
+
+/// A check that cannot see some resources, and what would let it.
+#[derive(Debug, Serialize)]
+pub struct GapView {
+    pub title: &'static str,
+    pub permission: &'static str,
+    pub resources: usize,
+}
+
+impl From<&Gap> for GapView {
+    fn from(gap: &Gap) -> Self {
+        Self {
+            title: gap.title,
+            permission: gap.permission,
+            resources: gap.resources,
         }
     }
 }

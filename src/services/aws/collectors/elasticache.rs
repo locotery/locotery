@@ -123,6 +123,48 @@ fn apply_updates(found: &mut [NewResource], updates: &BTreeMap<String, Vec<Value
     }
 }
 
+/// Service updates are an extra: they need a permission the inventory role may
+/// not have, and its absence must not stop the cache inventory.
+async fn fetch_updates(client: &Client) -> Result<BTreeMap<String, Vec<Value>>, CollectError> {
+    let mut updates: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    let mut request = client
+        .describe_update_actions()
+        .service_update_status(ServiceUpdateStatus::Available);
+    for status in UNAPPLIED {
+        request = request.update_action_status(status);
+    }
+    let mut pages = request.into_paginator().send();
+    while let Some(page) = pages
+        .try_next()
+        .await
+        .map_err(|e| CollectError::api("elasticache:DescribeUpdateActions", &e))?
+    {
+        for action in page.update_actions() {
+            if let Some(id) = action
+                .replication_group_id()
+                .or_else(|| action.cache_cluster_id())
+            {
+                updates
+                    .entry(id.to_string())
+                    .or_default()
+                    .push(update_action_json(action));
+            }
+        }
+    }
+    Ok(updates)
+}
+
+/// `null`, not `[]`: it was not possible to ask, which is not the same as
+/// there being nothing to apply.
+fn mark_updates_unknown(found: &mut [NewResource]) {
+    for resource in found
+        .iter_mut()
+        .filter(|r| matches!(r.resource_type, "replication-group" | "cache-cluster"))
+    {
+        resource.metadata["pending_updates"] = Value::Null;
+    }
+}
+
 #[async_trait]
 impl Collector for ElastiCache {
     fn service(&self) -> &'static str {
@@ -169,32 +211,13 @@ impl Collector for ElastiCache {
         }
         apply_member_versions(&mut found, &member_versions);
 
-        let mut updates: BTreeMap<String, Vec<Value>> = BTreeMap::new();
-        let mut request = client
-            .describe_update_actions()
-            .service_update_status(ServiceUpdateStatus::Available);
-        for status in UNAPPLIED {
-            request = request.update_action_status(status);
-        }
-        let mut pages = request.into_paginator().send();
-        while let Some(page) = pages
-            .try_next()
-            .await
-            .map_err(|e| CollectError::api("elasticache:DescribeUpdateActions", &e))?
-        {
-            for action in page.update_actions() {
-                if let Some(id) = action
-                    .replication_group_id()
-                    .or_else(|| action.cache_cluster_id())
-                {
-                    updates
-                        .entry(id.to_string())
-                        .or_default()
-                        .push(update_action_json(action));
-                }
+        match fetch_updates(&client).await {
+            Ok(updates) => apply_updates(&mut found, &updates),
+            Err(err) => {
+                tracing::warn!(region = ctx.region, %err, "service updates unavailable");
+                mark_updates_unknown(&mut found);
             }
         }
-        apply_updates(&mut found, &updates);
 
         stream::iter(found)
             .map(|mut resource| {
@@ -301,6 +324,17 @@ mod tests {
         assert_eq!(applied["status"], "not-applied");
         assert_eq!(applied["recommended_apply_by"], "2027-01-01T00:00:00Z");
         assert_eq!(found[1].metadata["pending_updates"], json!([]));
+    }
+
+    #[test]
+    fn unavailable_updates_are_unknown_not_empty() {
+        let group = ReplicationGroup::builder()
+            .arn("arn:aws:elasticache:eu-central-1:123456789012:replicationgroup:redis")
+            .replication_group_id("redis")
+            .build();
+        let mut found = vec![replication_group_resource(&group, "eu-central-1").unwrap()];
+        mark_updates_unknown(&mut found);
+        assert_eq!(found[0].metadata["pending_updates"], Value::Null);
     }
 
     #[test]

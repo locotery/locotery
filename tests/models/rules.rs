@@ -223,3 +223,77 @@ async fn findings_of_a_deleted_resource_resolve_and_search_orders_by_severity() 
     assert_eq!(gone.resolved, 1);
     assert_eq!(open(db).await, vec!["ebs-volume-unencrypted"]);
 }
+
+#[tokio::test]
+#[serial]
+async fn unreadable_updates_keep_their_findings_and_are_reported_as_a_gap() {
+    let boot = boot_test::<App>().await.unwrap();
+    let db = &boot.app_context.db;
+    let database = seed(
+        db,
+        "main",
+        "prod",
+        "rds",
+        "db-instance",
+        json!({"publicly_accessible": false, "storage_encrypted": true, "cluster_identifier": null,
+               "pending_maintenance": [{"action": "system-update", "opt_in_status": "next-maintenance"}]}),
+    )
+    .await;
+    let cache = seed(
+        db,
+        "cache",
+        "dev",
+        "elasticache",
+        "replication-group",
+        json!({"at_rest_encryption": true, "transit_encryption": true, "pending_updates": []}),
+    )
+    .await;
+
+    let first = store::reconcile(db, now()).await.unwrap();
+    assert_eq!((first.opened, first.gaps.len()), (1, 0));
+    assert_eq!(open(db).await, vec!["rds-pending-maintenance"]);
+
+    set_metadata(
+        db,
+        database,
+        json!({"publicly_accessible": false, "storage_encrypted": true,
+               "cluster_identifier": null, "pending_maintenance": null}),
+    )
+    .await;
+    set_metadata(
+        db,
+        cache,
+        json!({"at_rest_encryption": true, "transit_encryption": true, "pending_updates": null}),
+    )
+    .await;
+    let blind = store::reconcile(db, now()).await.unwrap();
+    assert_eq!(
+        blind.resolved, 0,
+        "not being able to look is not the same as fixed"
+    );
+    assert_eq!(open(db).await, vec!["rds-pending-maintenance"]);
+    let mut permissions: Vec<&str> = blind.gaps.iter().map(|g| g.permission).collect();
+    permissions.sort_unstable();
+    assert_eq!(
+        permissions,
+        vec![
+            "elasticache:DescribeUpdateActions",
+            "rds:DescribePendingMaintenanceActions"
+        ]
+    );
+    assert_eq!(store::coverage_gaps(db, Utc::now()).await.unwrap().len(), 2);
+
+    set_metadata(
+        db,
+        database,
+        json!({"publicly_accessible": false, "storage_encrypted": true,
+               "cluster_identifier": null, "pending_maintenance": []}),
+    )
+    .await;
+    let fixed = store::reconcile(db, now()).await.unwrap();
+    assert_eq!(
+        fixed.resolved, 1,
+        "once the permission works and nothing is pending"
+    );
+    assert_eq!(open(db).await, Vec::<String>::new());
+}

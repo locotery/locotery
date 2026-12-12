@@ -62,6 +62,14 @@ pub struct Hit {
     pub evidence: Value,
 }
 
+/// When a rule cannot judge a resource because the facts it needs were never
+/// collected, for instance because the inventory role may not read them.
+pub struct Blind {
+    pub when: fn(&Subject<'_>) -> bool,
+    /// What to grant so the rule can see.
+    pub permission: &'static str,
+}
+
 pub struct Rule {
     pub id: &'static str,
     pub title: &'static str,
@@ -69,6 +77,9 @@ pub struct Rule {
     /// resolved when that service's resources were loaded.
     pub service: &'static str,
     pub check: fn(&Subject<'_>) -> Option<Hit>,
+    /// Unknown is not the same as fine: a rule that is blind to a resource
+    /// leaves that resource's findings as they were.
+    pub blind: Option<Blind>,
 }
 
 pub const ALL: &[Rule] = &[

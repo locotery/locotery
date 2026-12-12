@@ -103,6 +103,43 @@ fn apply_pending_maintenance(found: &mut [NewResource], pending: &BTreeMap<Strin
     }
 }
 
+/// Pending maintenance is an extra: it needs a permission the inventory role
+/// may not have, and its absence must not stop the database inventory.
+async fn fetch_pending_maintenance(
+    client: &Client,
+) -> Result<BTreeMap<String, Vec<Value>>, CollectError> {
+    let mut pending: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    let mut pages = client
+        .describe_pending_maintenance_actions()
+        .into_paginator()
+        .send();
+    while let Some(page) = pages
+        .try_next()
+        .await
+        .map_err(|e| CollectError::api("rds:DescribePendingMaintenanceActions", &e))?
+    {
+        for entry in page.pending_maintenance_actions() {
+            if let Some(arn) = entry.resource_identifier() {
+                pending.entry(arn.to_string()).or_default().extend(
+                    entry
+                        .pending_maintenance_action_details()
+                        .iter()
+                        .map(pending_action_json),
+                );
+            }
+        }
+    }
+    Ok(pending)
+}
+
+/// `null`, not `[]`: it was not possible to ask, which is not the same as
+/// there being nothing pending.
+fn mark_pending_maintenance_unknown(found: &mut [NewResource]) {
+    for resource in found {
+        resource.metadata["pending_maintenance"] = Value::Null;
+    }
+}
+
 #[async_trait]
 impl Collector for Rds {
     fn service(&self) -> &'static str {
@@ -139,28 +176,13 @@ impl Collector for Rds {
             );
         }
 
-        let mut pending: BTreeMap<String, Vec<Value>> = BTreeMap::new();
-        let mut pages = client
-            .describe_pending_maintenance_actions()
-            .into_paginator()
-            .send();
-        while let Some(page) = pages
-            .try_next()
-            .await
-            .map_err(|e| CollectError::api("rds:DescribePendingMaintenanceActions", &e))?
-        {
-            for entry in page.pending_maintenance_actions() {
-                if let Some(arn) = entry.resource_identifier() {
-                    pending.entry(arn.to_string()).or_default().extend(
-                        entry
-                            .pending_maintenance_action_details()
-                            .iter()
-                            .map(pending_action_json),
-                    );
-                }
+        match fetch_pending_maintenance(&client).await {
+            Ok(pending) => apply_pending_maintenance(&mut found, &pending),
+            Err(err) => {
+                tracing::warn!(region = ctx.region, %err, "pending maintenance unavailable");
+                mark_pending_maintenance_unknown(&mut found);
             }
         }
-        apply_pending_maintenance(&mut found, &pending);
         Ok(found)
     }
 }
@@ -216,5 +238,15 @@ mod tests {
         assert_eq!(applied["forced_apply_date"], "2027-01-01T00:00:00Z");
         assert_eq!(applied["current_apply_date"], Value::Null);
         assert_eq!(found[1].metadata["pending_maintenance"], json!([]));
+    }
+
+    #[test]
+    fn unavailable_pending_maintenance_is_unknown_not_empty() {
+        let instance = DbInstance::builder()
+            .db_instance_arn("arn:aws:rds:eu-central-1:123456789012:db:main")
+            .build();
+        let mut found = vec![instance_resource(&instance, "eu-central-1").unwrap()];
+        mark_pending_maintenance_unknown(&mut found);
+        assert_eq!(found[0].metadata["pending_maintenance"], Value::Null);
     }
 }

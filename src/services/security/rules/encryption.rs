@@ -27,6 +27,7 @@ pub const RDS_UNENCRYPTED: Rule = Rule {
     title: "RDS storage is not encrypted",
     service: "rds",
     check: rds_unencrypted,
+    blind: None,
 };
 
 fn ebs_unencrypted(subject: &Subject<'_>) -> Option<Hit> {
@@ -48,6 +49,7 @@ pub const EBS_UNENCRYPTED: Rule = Rule {
     title: "EBS volume is not encrypted",
     service: "ec2",
     check: ebs_unencrypted,
+    blind: None,
 };
 
 fn elasticache_unencrypted(subject: &Subject<'_>) -> Option<Hit> {
@@ -80,6 +82,7 @@ pub const ELASTICACHE_UNENCRYPTED: Rule = Rule {
     title: "ElastiCache is not fully encrypted",
     service: "elasticache",
     check: elasticache_unencrypted,
+    blind: None,
 };
 
 #[cfg(test)]

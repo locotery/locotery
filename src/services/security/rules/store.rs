@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{DateTime, FixedOffset, Utc};
 use loco_rs::prelude::*;
@@ -18,10 +18,19 @@ pub struct Found {
     pub hit: Hit,
 }
 
+/// What running every rule over the inventory showed.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Evaluation {
+    pub found: Vec<Found>,
+    /// Resource and rule pairs the rule could not judge, so their findings are
+    /// neither opened nor resolved.
+    pub blind: BTreeSet<(i64, &'static str)>,
+}
+
 /// Runs every rule over `resources`.
 #[must_use]
-pub fn evaluate(resources: &[resources::Model], now: DateTime<Utc>) -> Vec<Found> {
-    let mut found = Vec::new();
+pub fn evaluate(resources: &[resources::Model], now: DateTime<Utc>) -> Evaluation {
+    let mut evaluation = Evaluation::default();
     for resource in resources {
         let subject = Subject {
             service: &resource.service,
@@ -30,8 +39,10 @@ pub fn evaluate(resources: &[resources::Model], now: DateTime<Utc>) -> Vec<Found
             now,
         };
         for rule in ALL.iter().filter(|rule| rule.service == resource.service) {
-            if let Some(hit) = (rule.check)(&subject) {
-                found.push(Found {
+            if rule.blind.as_ref().is_some_and(|b| (b.when)(&subject)) {
+                evaluation.blind.insert((resource.id, rule.id));
+            } else if let Some(hit) = (rule.check)(&subject) {
+                evaluation.found.push(Found {
                     resource_id: resource.id,
                     rule_id: rule.id,
                     title: rule.title,
@@ -40,7 +51,33 @@ pub fn evaluate(resources: &[resources::Model], now: DateTime<Utc>) -> Vec<Found
             }
         }
     }
-    found
+    evaluation
+}
+
+/// A rule that cannot see some resources, and what would let it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Gap {
+    pub rule_id: &'static str,
+    pub title: &'static str,
+    pub permission: &'static str,
+    pub resources: usize,
+}
+
+/// Which rules are blind to how many of the current resources.
+#[must_use]
+pub fn gaps(blind: &BTreeSet<(i64, &'static str)>) -> Vec<Gap> {
+    ALL.iter()
+        .filter_map(|rule| {
+            let resources = blind.iter().filter(|(_, id)| *id == rule.id).count();
+            let permission = rule.blind.as_ref()?.permission;
+            (resources > 0).then_some(Gap {
+                rule_id: rule.id,
+                title: rule.title,
+                permission,
+                resources,
+            })
+        })
+        .collect()
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -53,16 +90,23 @@ pub struct Plan {
     pub resolve: Vec<i64>,
 }
 
-/// Decides what to write. Every current resource was evaluated, so an open
-/// finding that no rule reports any more is resolved: the problem was fixed or
-/// the resource is gone.
+/// Decides what to write.
+///
+/// Every current resource was evaluated, so an open finding that no rule
+/// reports any more is resolved: the problem was fixed or the resource is gone.
+/// The exception is a rule that was blind to the resource: not seeing a
+/// problem is not the same as it being fixed.
 #[must_use]
-pub fn plan(existing: &[rule_findings::Model], found: Vec<Found>) -> Plan {
+pub fn plan(
+    existing: &[rule_findings::Model],
+    found: Vec<Found>,
+    blind: &BTreeSet<(i64, &'static str)>,
+) -> Plan {
     let by_key: BTreeMap<(i64, &str), &rule_findings::Model> = existing
         .iter()
         .map(|f| ((f.resource_id, f.rule_id.as_str()), f))
         .collect();
-    let still_true: std::collections::BTreeSet<(i64, &str)> =
+    let still_true: BTreeSet<(i64, &str)> =
         found.iter().map(|f| (f.resource_id, f.rule_id)).collect();
 
     let mut plan = Plan::default();
@@ -86,7 +130,10 @@ pub fn plan(existing: &[rule_findings::Model], found: Vec<Found>) -> Plan {
     plan.resolve = existing
         .iter()
         .filter(|f| {
-            f.resolved_at.is_none() && !still_true.contains(&(f.resource_id, f.rule_id.as_str()))
+            let key = (f.resource_id, f.rule_id.as_str());
+            f.resolved_at.is_none()
+                && !still_true.contains(&key)
+                && !blind.iter().any(|(id, rule)| (*id, *rule) == key)
         })
         .map(|f| f.id)
         .collect();
@@ -99,6 +146,25 @@ pub struct Outcome {
     pub reopened: usize,
     pub resolved: usize,
     pub open_total: usize,
+    pub gaps: Vec<Gap>,
+}
+
+/// The current resources the rules read.
+async fn current_resources(db: &DatabaseConnection) -> Result<Vec<resources::Model>> {
+    Ok(resources::Entity::find()
+        .filter(resources::Column::DeletedAt.is_null())
+        .filter(resources::Column::Service.is_in(services()))
+        .all(db)
+        .await?)
+}
+
+/// The rules that cannot currently see some resources.
+///
+/// # Errors
+///
+/// On a DB error.
+pub async fn coverage_gaps(db: &DatabaseConnection, at: DateTime<Utc>) -> Result<Vec<Gap>> {
+    Ok(gaps(&evaluate(&current_resources(db).await?, at).blind))
 }
 
 /// Evaluates every rule over the current inventory and brings `rule_findings`
@@ -108,14 +174,11 @@ pub struct Outcome {
 ///
 /// On a DB error.
 pub async fn reconcile(db: &DatabaseConnection, at: DateTime<FixedOffset>) -> Result<Outcome> {
-    let current = resources::Entity::find()
-        .filter(resources::Column::DeletedAt.is_null())
-        .filter(resources::Column::Service.is_in(services()))
-        .all(db)
-        .await?;
-    let found = evaluate(&current, at.to_utc());
+    let current = current_resources(db).await?;
+    let evaluation = evaluate(&current, at.to_utc());
     let existing = rule_findings::Entity::find().all(db).await?;
-    let plan = plan(&existing, found);
+    let gaps = gaps(&evaluation.blind);
+    let plan = plan(&existing, evaluation.found, &evaluation.blind);
 
     let outcome = Outcome {
         opened: plan.insert.len(),
@@ -126,6 +189,7 @@ pub async fn reconcile(db: &DatabaseConnection, at: DateTime<FixedOffset>) -> Re
             .count(),
         resolved: plan.resolve.len(),
         open_total: 0,
+        gaps,
     };
     apply(db, at, plan).await?;
     let open_total = rule_findings::Entity::find()
@@ -247,6 +311,7 @@ mod tests {
                 found(7, "b", "new text"),
                 found(8, "a", "x"),
             ],
+            &BTreeSet::new(),
         );
         assert_eq!(plan.touch, vec![1]);
         assert_eq!(plan.update.len(), 1);
@@ -256,13 +321,45 @@ mod tests {
     }
 
     #[test]
+    fn a_rule_that_could_not_see_a_resource_leaves_its_findings_alone() {
+        let existing = vec![stored(1, 7, "a", "x", false), stored(2, 8, "a", "y", false)];
+        let blind = BTreeSet::from([(7, "a")]);
+        let plan = plan(&existing, Vec::new(), &blind);
+        assert_eq!(
+            plan.resolve,
+            vec![2],
+            "only the resource the rule could see"
+        );
+    }
+
+    #[test]
+    fn gaps_name_the_rule_the_permission_and_how_many_resources() {
+        let blind = BTreeSet::from([
+            (1, "rds-pending-maintenance"),
+            (2, "rds-pending-maintenance"),
+            (3, "elasticache-pending-update"),
+        ]);
+        let gaps = gaps(&blind);
+        let rds = gaps
+            .iter()
+            .find(|g| g.rule_id == "rds-pending-maintenance")
+            .unwrap();
+        assert_eq!(
+            (rds.permission, rds.resources),
+            ("rds:DescribePendingMaintenanceActions", 2)
+        );
+        assert_eq!(gaps.len(), 2);
+        assert_eq!(super::gaps(&BTreeSet::new()), Vec::new());
+    }
+
+    #[test]
     fn a_finding_no_rule_reports_resolves_and_a_returning_one_reopens() {
         let existing = vec![
             stored(1, 7, "a", "x", false),
             stored(2, 7, "b", "y", true),
             stored(3, 7, "c", "z", true),
         ];
-        let plan = plan(&existing, vec![found(7, "b", "y")]);
+        let plan = plan(&existing, vec![found(7, "b", "y")], &BTreeSet::new());
         assert_eq!(plan.resolve, vec![1], "open and no longer reported");
         assert_eq!(plan.update.len(), 1);
         assert_eq!((plan.update[0].0, plan.update[0].1), (2, true), "reopened");
