@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked --bin locotery-cli \
     && install -D target/release/locotery-cli /out/locotery-cli
 
-FROM alpine:3.22
+FROM alpine:3.25
 
 LABEL org.opencontainers.image.title="Locotery" \
       org.opencontainers.image.description="AWS Organization inventory, log analytics, security and cost portal" \
