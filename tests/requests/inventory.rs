@@ -1,6 +1,6 @@
 use chrono::Utc;
 use loco_rs::{app::AppContext, testing::prelude::*};
-use locotery::{
+use locotery_lib::{
     app::App,
     models::{
         resources::{self, ScanScope},
@@ -297,9 +297,9 @@ async fn detail_renders_as_drawer_or_page_with_history() {
         .unwrap();
         sign_in_as(&mut request, &ctx, VIEWER_EMAIL).await;
 
-        let id = locotery::models::_entities::resources::Entity::find()
+        let id = locotery_lib::models::_entities::resources::Entity::find()
             .filter(
-                locotery::models::_entities::resources::Column::Arn
+                locotery_lib::models::_entities::resources::Column::Arn
                     .eq("arn:aws:ec2:eu-central-1:000000000004:instance/db-proxy"),
             )
             .one(&ctx.db)

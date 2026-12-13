@@ -1,5 +1,5 @@
 use loco_rs::{boot::run_task, task, testing::prelude::*};
-use locotery::{
+use locotery_lib::{
     app::App,
     models::users::{self, Role},
 };

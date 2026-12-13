@@ -25,8 +25,8 @@ Password reset mail goes to SMTP on `localhost:1025`, for example
 | `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URL` | Entra ID sign-in (on by default in production; `ENTRA_ENABLED=false` turns it off) |
 | `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP for password reset |
 
-Run the web server with `locotery-cli start`, and run one or more
-`locotery-cli start --worker` processes to consume the queue.
+Run the web server with `locotery start`, and run one or more
+`locotery start --worker` processes to consume the queue.
 
 ## Microsoft Entra ID app registration
 
@@ -93,7 +93,7 @@ role) or set `AWS_INVENTORY_ENABLED=false` to use the UI without AWS.
 
 Syncs run from the **Sync now** button (admins), or `cargo loco task
 inventory:sync`. In production the scheduler runs the task hourly at :15; run
-one `locotery-cli scheduler` process for that.
+one `locotery scheduler` process for that.
 
 ## Docker
 

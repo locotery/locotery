@@ -2,7 +2,7 @@
 #![allow(clippy::future_not_send)]
 
 use loco_rs::testing::prelude::*;
-use locotery::{
+use locotery_lib::{
     app::App,
     models::{
         accounts,

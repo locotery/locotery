@@ -61,14 +61,14 @@ workers:
   mode: BackgroundQueue
 
 # Durable job queue in the app's own Postgres, so no Redis to run. Run a
-# separate `locotery-cli start --worker` process to consume it.
+# separate `locotery start --worker` process to consume it.
 queue:
   kind: Postgres
   uri: <%= get_env(name="DATABASE_URL") %>
   num_workers: <%= get_env(name="QUEUE_WORKERS", default="2") %>
   dangerously_flush: false
 
-# Recurring work is a task, run by `locotery-cli scheduler` (one instance).
+# Recurring work is a task, run by `locotery scheduler` (one instance).
 scheduler:
   output: silent
   jobs:

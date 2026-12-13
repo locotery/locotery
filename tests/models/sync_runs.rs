@@ -6,7 +6,7 @@ use std::sync::{
 use chrono::{Duration, Utc};
 use futures::FutureExt;
 use loco_rs::testing::prelude::*;
-use locotery::{
+use locotery_lib::{
     app::App,
     models::_entities::resources as entity,
     models::sync_runs::{self, StartOutcome},

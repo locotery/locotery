@@ -1,5 +1,5 @@
 use loco_rs::{boot::run_task, task, testing::prelude::*};
-use locotery::{
+use locotery_lib::{
     app::App,
     models::sync_runs::{self, StartOutcome},
 };
@@ -26,7 +26,7 @@ async fn does_nothing_while_a_sync_is_already_running() {
     .await
     .unwrap();
 
-    let runs = locotery::models::_entities::sync_runs::Entity::find()
+    let runs = locotery_lib::models::_entities::sync_runs::Entity::find()
         .count(db)
         .await
         .unwrap();

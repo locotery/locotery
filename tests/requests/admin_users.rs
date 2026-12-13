@@ -1,5 +1,5 @@
 use loco_rs::testing::prelude::*;
-use locotery::{app::App, models::users};
+use locotery_lib::{app::App, models::users};
 use serial_test::serial;
 
 use super::prepare_data::{ADMIN_EMAIL, VIEWER_EMAIL, csrf_from, sign_in_as, with_cookies};

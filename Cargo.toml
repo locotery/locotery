@@ -1,12 +1,12 @@
 [workspace]
 
 [package]
-name = "locotery"
+name = "locotery-lib"
 version = "0.0.11"
 edition = "2024"
 publish = false
 license = "MIT"
-default-run = "locotery-cli"
+default-run = "locotery"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -78,7 +78,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 openidconnect = { version = "4", default-features = false, features = ["reqwest", "rustls-tls"] }
 
 [[bin]]
-name = "locotery-cli"
+name = "locotery"
 path = "src/bin/main.rs"
 required-features = []
 
