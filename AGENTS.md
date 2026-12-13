@@ -222,11 +222,11 @@ These are hard limits for the planned AWS work:
   stack switcher) or `_results.html` (HX-Target `security-results`, the
   filters and paging). `findings::Model::search` filters, ranks and pages in
   Rust over the joined rows; counts above the table ignore the filters.
-  Admins get a "Scan now" button; the status panel polls
+  Admins get a "Force NVD refresh" button; the status panel polls
   `/security/scan/{id}` every 2s while a scan is active, and the poll that sees
   it finish sends `HX-Refresh` so the table and counts update.
-* **Triggers.** A scan runs (1) after every inventory sync, (2) from the "Scan
-  now" button, and (3) from `security:scan`. There is no scheduler entry of its
+* **Triggers.** A scan runs (1) after every inventory sync, (2) from the "Force
+  NVD refresh" button, and (3) from `security:scan`. There is no scheduler entry of its
   own: the hourly `inventory:sync` job already runs one. After a sync, the
   inventory worker queues the scan (`workers::security_scan::queue_after_sync`);
   the `inventory:sync` task, which the scheduler runs and which exits when
@@ -236,12 +236,15 @@ These are hard limits for the planned AWS work:
 * **One scan at a time**, enforced like syncs by the unique
   `scan_runs.active_guard`; a run older than an hour is presumed dead and
   failed on the next start. A scan whose feeds partly failed ends `partial`;
-  its problems are on the run (`scan_runs.errors`). `scan::run(ctx, run_id)`
+  its problems are on the run (`scan_runs.errors`). `scan::run(ctx, run_id, policy)`
   does nothing for a run that is no longer active, so a redelivered job cannot
-  scan twice. `scan::execute` is the untracked core; call `run` instead.
-* Scans are cheap after the first: NVD is only queried for components whose
-  cached lookup is older than `refresh_hours`, so the hourly scan mostly
-  re-evaluates the inventory.
+  scan twice. `scan::execute(ctx, policy)` is the untracked core; call `run` instead.
+* **NVD policy** (`scan::NvdRefresh`): `RespectAge` (default; sync, CLI) queries
+  NVD only for components whose `component_lookups` entry is older than
+  `refresh_hours`, so the hourly scan mostly re-evaluates the inventory. `Force`
+  (the button) queries every component. The policy travels in
+  `WorkerArgs.nvd`, `#[serde(default)]` so jobs queued before it existed still
+  mean `RespectAge`. KEV is downloaded on every scan under either policy.
 
 * **Feeds:** NVD API 2.0 (CVEs, CPE ranges, CVSS) and the CISA KEV catalog
   (`kev` flag on `cve_records`). Settings under `settings.security`
