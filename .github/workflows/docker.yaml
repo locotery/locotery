@@ -24,30 +24,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
-      - name: Restore cargo cache
-        id: cargo-cache
-        uses: actions/cache@v6
-        with:
-          path: |
-            cargo-registry
-            cargo-target
-          key: cargo-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            cargo-${{ runner.arch }}-
-      - name: Inject cargo cache into BuildKit
-        uses: reproducible-containers/buildkit-cache-dance@v3
-        with:
-          cache-map: |
-            {
-              "cargo-registry": {"target": "/usr/local/cargo/registry", "id": "cargo-registry"},
-              "cargo-target": {"target": "/src/target", "id": "cargo-target"}
-            }
-          skip-extraction: ${{ steps.cargo-cache.outputs.cache-hit }}
       - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Use prebuilt builder when available
+        id: builder
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:builder" >/dev/null 2>&1; then
+            echo "image=$IMAGE:builder" >> "$GITHUB_OUTPUT"
+          else
+            echo "image=rust:1-alpine" >> "$GITHUB_OUTPUT"
+          fi
       # edge: every merged pull request. X.Y.Z / X.Y / latest: release tags only.
       # latest: stable release tags only (not pre-releases like v1.0.0-rc.1).
       - name: Image tags
@@ -64,6 +53,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          build-args: BUILDER=${{ steps.builder.outputs.image }}
           platforms: linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

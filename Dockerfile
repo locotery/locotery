@@ -1,13 +1,12 @@
 # syntax=docker/dockerfile:1
-FROM rust:1-alpine AS build
+ARG BUILDER=rust:1-alpine
+FROM ${BUILDER} AS build
 WORKDIR /src
+RUN rm -rf src migration
 COPY Cargo.toml Cargo.lock ./
 COPY migration ./migration
 COPY src ./src
-
-RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=cargo-target,target=/src/target \
-    cargo build --release --locked --bin locotery-cli \
+RUN cargo build --release --locked --bin locotery-cli \
     && install -D target/release/locotery-cli /out/locotery-cli
 
 FROM alpine:3.25
