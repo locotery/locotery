@@ -1,24 +1,12 @@
 # syntax=docker/dockerfile:1
-FROM rust:1-alpine AS chef
-RUN cargo install cargo-chef --locked
+FROM rust:1-alpine AS build
 WORKDIR /src
-
-FROM chef AS planner
-COPY Cargo.toml Cargo.lock ./
-COPY migration ./migration
-COPY src ./src
-RUN cargo chef prepare --recipe-path recipe.json
-
-FROM chef AS build
-COPY --from=planner /src/recipe.json recipe.json
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    cargo chef cook --release --locked --recipe-path recipe.json
-
 COPY Cargo.toml Cargo.lock ./
 COPY migration ./migration
 COPY src ./src
 
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
+RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=cargo-target,target=/src/target \
     cargo build --release --locked --bin locotery-cli \
     && install -D target/release/locotery-cli /out/locotery-cli
 
