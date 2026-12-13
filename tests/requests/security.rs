@@ -1,6 +1,6 @@
 use chrono::Utc;
 use loco_rs::{app::AppContext, testing::prelude::*};
-use locotery::{
+use locotery_lib::{
     app::App,
     models::{
         _entities::{component_lookups, cve_records, findings, resources, rule_findings},

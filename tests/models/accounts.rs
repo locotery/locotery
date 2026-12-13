@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::Utc;
 use loco_rs::testing::prelude::*;
-use locotery::{
+use locotery_lib::{
     app::App,
     models::_entities::{resource_snapshots, resources as resource_entity},
     models::{

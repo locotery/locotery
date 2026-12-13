@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use chrono::{DateTime, FixedOffset, Utc};
 use loco_rs::testing::prelude::*;
-use locotery::{
+use locotery_lib::{
     app::App,
     models::_entities::{cve_ranges, cve_records, findings, resources},
     services::security::scan,

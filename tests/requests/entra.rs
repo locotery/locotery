@@ -1,5 +1,5 @@
 use loco_rs::testing::prelude::*;
-use locotery::app::App;
+use locotery_lib::app::App;
 use serial_test::serial;
 
 #[tokio::test]

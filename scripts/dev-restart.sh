@@ -5,7 +5,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 state_dir=.dev
-binary=target/debug/locotery-cli
+binary=target/debug/locotery
 port="${PORT:-5150}"
 secret_file="$state_dir/session_secret"
 pid_file="$state_dir/server.pid"
@@ -24,8 +24,8 @@ listeners() {
 stop_server() {
   local pid
   for pid in $(listeners); do
-    if [[ "$(ps -o comm= -p "$pid")" != *locotery-cli* ]]; then
-      echo "port $port is held by pid $pid, which is not locotery-cli; not killing it" >&2
+    if [[ "$(ps -o comm= -p "$pid")" != *locotery* ]]; then
+      echo "port $port is held by pid $pid, which is not locotery; not killing it" >&2
       exit 1
     fi
     kill "$pid"
@@ -34,7 +34,7 @@ stop_server() {
     [[ -z "$(listeners)" ]] && return 0
     sleep 0.2
   done
-  echo "locotery-cli did not release port $port" >&2
+  echo "locotery did not release port $port" >&2
   exit 1
 }
 
@@ -69,7 +69,7 @@ wait_ready() {
   exit 1
 }
 
-cargo build --bin locotery-cli
+cargo build --bin locotery
 stop_server
 start_server
 wait_ready

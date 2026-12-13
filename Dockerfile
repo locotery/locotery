@@ -6,8 +6,8 @@ RUN rm -rf src migration
 COPY Cargo.toml Cargo.lock ./
 COPY migration ./migration
 COPY src ./src
-RUN cargo build --release --locked --bin locotery-cli \
-    && install -D target/release/locotery-cli /out/locotery-cli
+RUN cargo build --release --locked --bin locotery \
+    && install -D target/release/locotery /out/locotery
 
 FROM alpine:3.25
 
@@ -20,7 +20,7 @@ RUN apk add --no-cache ca-certificates \
     && adduser -S -D -H -u 10001 -G locotery -h /app -s /sbin/nologin locotery
 
 WORKDIR /app
-COPY --from=build /out/locotery-cli /usr/local/bin/locotery-cli
+COPY --from=build /out/locotery /usr/local/bin/locotery
 COPY assets ./assets
 COPY config ./config
 
@@ -29,5 +29,5 @@ USER 10001
 EXPOSE 5150
 
 # Web server: `start`. Queue worker: `start --worker`. Recurring jobs: `scheduler`.
-ENTRYPOINT ["locotery-cli"]
+ENTRYPOINT ["locotery"]
 CMD ["start"]

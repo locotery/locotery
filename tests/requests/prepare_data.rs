@@ -2,7 +2,7 @@
 #![allow(clippy::future_not_send)]
 
 use loco_rs::{TestServer, app::AppContext, testing::prelude::*};
-use locotery::models::{
+use locotery_lib::models::{
     accounts::{self, NameSource, NewAccount},
     users,
 };

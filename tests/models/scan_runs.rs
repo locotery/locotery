@@ -1,5 +1,5 @@
 use loco_rs::testing::prelude::*;
-use locotery::{
+use locotery_lib::{
     app::App,
     models::{
         scan_runs::{self, StartOutcome, Totals},

@@ -174,6 +174,7 @@ pub async fn index(
                 "compliance": compliance,
                 "required_tags": required,
                 "sync": latest_run.as_ref().map(SyncRunView::from),
+                "has_deleted": resources::Model::any_deleted(&ctx.db).await?,
                 "has_accounts": !accounts.is_empty(),
                 "facets_oob": template == "inventory/_results.html",
             }),
@@ -207,8 +208,9 @@ pub async fn show(
     )
 }
 
-fn sync_panel(
+async fn sync_panel(
     v: &TeraView,
+    db: &DatabaseConnection,
     viewer: &users::Model,
     run: Option<&sync_runs::Model>,
     notice: Option<&str>,
@@ -224,6 +226,7 @@ fn sync_panel(
         data!({
             "sync": run.map(SyncRunView::from),
             "is_admin": viewer.is_admin(),
+            "has_deleted": resources::Model::any_deleted(db).await?,
             "notice": notice,
         }),
     )
@@ -239,7 +242,7 @@ pub async fn sync_status(
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     let run = sync_runs::Model::find_by_id(&ctx.db, id).await?;
-    sync_panel(&v, &user, Some(&run), None)
+    sync_panel(&v, &ctx.db, &user, Some(&run), None).await
 }
 
 #[debug_handler]
@@ -252,14 +255,23 @@ pub async fn start_sync(
         let latest = sync_runs::Model::latest(&ctx.db).await?;
         return sync_panel(
             &v,
+            &ctx.db,
             &admin,
             latest.as_ref(),
             Some("Add an account first (Accounts, in the menu)."),
-        );
+        )
+        .await;
     }
     match sync_runs::Model::start(&ctx.db, "manual", Some(admin.id)).await? {
         StartOutcome::AlreadyActive(run) => {
-            sync_panel(&v, &admin, Some(&run), Some("A sync is already running."))
+            sync_panel(
+                &v,
+                &ctx.db,
+                &admin,
+                Some(&run),
+                Some("A sync is already running."),
+            )
+            .await
         }
         StartOutcome::Started(run) => {
             if let Err(err) = Worker::perform_later(&ctx, WorkerArgs { run_id: run.id }).await {
@@ -276,7 +288,7 @@ pub async fn start_sync(
                     .await?;
             }
             let run = sync_runs::Model::latest(&ctx.db).await?;
-            sync_panel(&v, &admin, run.as_ref(), None)
+            sync_panel(&v, &ctx.db, &admin, run.as_ref(), None).await
         }
     }
 }
@@ -292,10 +304,12 @@ pub async fn prune_deleted(
     let latest = sync_runs::Model::latest(&ctx.db).await?;
     let mut response = sync_panel(
         &v,
+        &ctx.db,
         &admin,
         latest.as_ref(),
         Some(&format!("Pruned {pruned} deleted resources.")),
-    )?;
+    )
+    .await?;
     response
         .headers_mut()
         .insert("hx-trigger", HeaderValue::from_static("inventory-synced"));

@@ -631,6 +631,17 @@ impl Model {
         txn.commit().await?;
         Ok(pruned)
     }
+
+    /// # Errors
+    ///
+    /// On a DB error.
+    pub async fn any_deleted(db: &DatabaseConnection) -> ModelResult<bool> {
+        Ok(Entity::find()
+            .filter(resources::Column::DeletedAt.is_not_null())
+            .one(db)
+            .await?
+            .is_some())
+    }
 }
 
 impl ActiveModel {}

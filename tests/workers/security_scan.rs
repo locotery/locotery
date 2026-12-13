@@ -1,5 +1,5 @@
 use loco_rs::{app::AppContext, testing::prelude::*};
-use locotery::{
+use locotery_lib::{
     app::App,
     models::{
         scan_runs::{self, StartOutcome},
@@ -134,7 +134,7 @@ async fn a_disabled_scanner_fails_the_run_and_a_finished_run_is_not_rerun() {
 #[tokio::test]
 #[serial]
 async fn rules_are_checked_even_when_the_feeds_fail() {
-    use locotery::models::_entities::{resources, rule_findings};
+    use locotery_lib::models::_entities::{resources, rule_findings};
     use sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait};
 
     let boot = boot_test::<App>().await.unwrap();

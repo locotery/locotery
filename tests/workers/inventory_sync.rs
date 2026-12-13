@@ -1,6 +1,6 @@
 use loco_rs::bgworker::BackgroundWorker;
 use loco_rs::testing::prelude::*;
-use locotery::{
+use locotery_lib::{
     app::App,
     models::sync_runs,
     workers::inventory_sync::{Worker, WorkerArgs},

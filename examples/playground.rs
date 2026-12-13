@@ -1,6 +1,6 @@
 #[allow(unused_imports)]
 use loco_rs::{cli::playground, prelude::*};
-use locotery::app::App;
+use locotery_lib::app::App;
 
 #[tokio::main]
 async fn main() -> loco_rs::Result<()> {
