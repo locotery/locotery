@@ -29,6 +29,14 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Use prebuilt builder when available
+        id: builder
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:builder" >/dev/null 2>&1; then
+            echo "image=$IMAGE:builder" >> "$GITHUB_OUTPUT"
+          else
+            echo "image=rust:1-alpine" >> "$GITHUB_OUTPUT"
+          fi
       # edge: every merged pull request. X.Y.Z / X.Y / latest: release tags only.
       # latest: stable release tags only (not pre-releases like v1.0.0-rc.1).
       - name: Image tags
@@ -45,6 +53,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          build-args: BUILDER=${{ steps.builder.outputs.image }}
           platforms: linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
