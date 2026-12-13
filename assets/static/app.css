@@ -124,6 +124,12 @@ form.inline button {
   width: auto;
 }
 
+.filters input[type="checkbox"]:not(:checked):focus:not(:focus-visible) {
+  --pico-border-color: var(--pico-form-element-border-color);
+  --pico-box-shadow: none;
+  box-shadow: none;
+}
+
 .clear-filters {
   margin-left: auto;
   display: inline-flex;
