@@ -24,6 +24,15 @@ const SCANNED_SERVICES: [&str; 3] = ["rds", "elasticache", "ecs"];
 const ID_CHUNK: usize = 500;
 const ROW_CHUNK: usize = 200;
 
+/// Whether a scan refetches every component from NVD or only those whose
+/// lookup is older than `refresh_hours`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum NvdRefresh {
+    #[default]
+    RespectAge,
+    Force,
+}
+
 type ComponentKey = (String, String, String);
 /// A resource and the product running on it; findings are resolved per scope.
 type Scope = (i64, String, String);
@@ -282,6 +291,7 @@ async fn refresh_components(
     db: &DatabaseConnection,
     config: &SecurityConfig,
     distinct: &BTreeMap<ComponentKey, Component>,
+    policy: NvdRefresh,
 ) -> Result<Refresh> {
     let fresh_after = now() - Duration::hours(config.refresh_hours);
     let looked_up: BTreeMap<ComponentKey, DateTime<FixedOffset>> =
@@ -291,9 +301,13 @@ async fn refresh_components(
             .into_iter()
             .map(|l| ((l.vendor, l.product, l.version), l.fetched_at))
             .collect();
+    let is_stale = |key: &ComponentKey| match policy {
+        NvdRefresh::Force => true,
+        NvdRefresh::RespectAge => looked_up.get(key).is_none_or(|at| *at < fresh_after),
+    };
     let stale: Vec<&Component> = distinct
         .iter()
-        .filter(|(key, _)| looked_up.get(*key).is_none_or(|at| *at < fresh_after))
+        .filter(|(key, _)| is_stale(key))
         .map(|(_, component)| component)
         .collect();
 
@@ -499,7 +513,7 @@ async fn apply(db: &DatabaseConnection, at: DateTime<FixedOffset>, plan: Plan) -
 /// When scanning is disabled or on a DB error. Feed failures do not fail the
 /// scan; they are listed in [`Summary::errors`] and leave the affected
 /// findings as they were.
-pub async fn execute(ctx: &AppContext) -> Result<Summary> {
+pub async fn execute(ctx: &AppContext, policy: NvdRefresh) -> Result<Summary> {
     let settings = Settings::from_context(ctx)?;
     if !settings.security.enabled {
         return Err(Error::string(
@@ -514,7 +528,7 @@ pub async fn execute(ctx: &AppContext) -> Result<Summary> {
         .map(|(_, c)| (component_key(c), c.clone()))
         .collect();
 
-    let refresh = refresh_components(db, &settings.security, &distinct).await?;
+    let refresh = refresh_components(db, &settings.security, &distinct, policy).await?;
     let mut errors = refresh.errors;
     let kev_updated = match kev::fetch(&settings.security).await {
         Ok(catalog) => apply_kev(db, &catalog).await?,
@@ -562,14 +576,14 @@ impl From<&Summary> for Totals {
 ///
 /// When the run cannot be loaded or the scan itself fails. The run is marked
 /// failed first.
-pub async fn run(ctx: &AppContext, run_id: i64) -> Result<()> {
+pub async fn run(ctx: &AppContext, run_id: i64, policy: NvdRefresh) -> Result<()> {
     let db = &ctx.db;
     let run = scan_runs::Model::find_by_id(db, run_id).await?;
     if !run.is_active() {
         return Ok(());
     }
     let running = run.into_active_model().mark_running(db).await?;
-    match execute(ctx).await {
+    match execute(ctx, policy).await {
         Ok(summary) => {
             let status = if summary.errors.is_empty() {
                 RunStatus::Succeeded

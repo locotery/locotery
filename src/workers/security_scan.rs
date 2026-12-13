@@ -6,7 +6,7 @@ use crate::{
         scan_runs::{self, StartOutcome, Totals},
         sync_runs::{self, RunStatus},
     },
-    services::security::scan,
+    services::security::scan::{self, NvdRefresh},
     settings::Settings,
 };
 
@@ -17,6 +17,8 @@ pub struct Worker {
 #[derive(Deserialize, Debug, Serialize)]
 pub struct WorkerArgs {
     pub run_id: i64,
+    #[serde(default)]
+    pub nvd: NvdRefresh,
 }
 
 #[async_trait]
@@ -30,7 +32,7 @@ impl BackgroundWorker<WorkerArgs> for Worker {
     }
 
     async fn perform(&self, args: WorkerArgs) -> Result<()> {
-        scan::run(&self.ctx, args.run_id).await
+        scan::run(&self.ctx, args.run_id, args.nvd).await
     }
 }
 
@@ -40,9 +42,9 @@ impl BackgroundWorker<WorkerArgs> for Worker {
 /// # Errors
 ///
 /// On a DB error while recording the failure.
-pub async fn enqueue(ctx: &AppContext, run: scan_runs::Model) -> Result<()> {
+pub async fn enqueue(ctx: &AppContext, run: scan_runs::Model, nvd: NvdRefresh) -> Result<()> {
     let run_id = run.id;
-    if let Err(err) = Worker::perform_later(ctx, WorkerArgs { run_id }).await {
+    if let Err(err) = Worker::perform_later(ctx, WorkerArgs { run_id, nvd }).await {
         tracing::error!(run_id, %err, "could not queue the security scan");
         let current = scan_runs::Model::find_by_id(&ctx.db, run_id).await?;
         if current.is_active() {
@@ -79,7 +81,7 @@ pub async fn queue_after_sync(ctx: &AppContext, sync_run_id: i64) {
     }
     match scan_runs::Model::start(&ctx.db, "after-sync", None).await {
         Ok(StartOutcome::Started(run)) => {
-            if let Err(err) = enqueue(ctx, run).await {
+            if let Err(err) = enqueue(ctx, run, NvdRefresh::RespectAge).await {
                 tracing::error!(%err, "could not record the failed security scan queueing");
             }
         }
@@ -112,7 +114,7 @@ pub async fn run_after_sync(
         return Ok(None);
     };
     let run_id = run.id;
-    if let Err(err) = scan::run(ctx, run_id).await {
+    if let Err(err) = scan::run(ctx, run_id, NvdRefresh::RespectAge).await {
         tracing::error!(run_id, %err, "security scan after a sync failed");
     }
     Ok(Some(scan_runs::Model::find_by_id(&ctx.db, run_id).await?))
