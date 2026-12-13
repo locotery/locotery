@@ -95,6 +95,22 @@ Syncs run from the **Sync now** button (admins), or `cargo loco task
 inventory:sync`. In production the scheduler runs the task hourly at :15; run
 one `locotery scheduler` process for that.
 
+## Vulnerability scanning
+
+A scan matches the inventory's database and container versions against NVD CVE
+ranges and flags the CISA KEV catalog. It runs after every sync, from
+`cargo loco task security:scan`, or from the **Force NVD refresh** button
+(admins).
+
+- Sync and CLI scans query NVD only for software whose lookup is older than
+  `settings.security.refresh_hours` (default 24).
+- **Force NVD refresh** queries NVD for every component. Expect a long run on a
+  large inventory; without `settings.security.nvd_api_key`, NVD allows 5 requests
+  per 30 seconds.
+- KEV is downloaded on every scan.
+
+Set `settings.security.enabled: false` to turn scanning off.
+
 ## Docker
 
 ```sh

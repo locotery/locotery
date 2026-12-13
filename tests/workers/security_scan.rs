@@ -5,7 +5,7 @@ use locotery_lib::{
         scan_runs::{self, StartOutcome},
         sync_runs::{self, RunStatus},
     },
-    services::security::scan,
+    services::security::scan::{self, NvdRefresh},
     settings::Settings,
     workers::security_scan,
 };
@@ -116,14 +116,18 @@ async fn a_disabled_scanner_fails_the_run_and_a_finished_run_is_not_rerun() {
         panic!("expected a new scan");
     };
 
-    let err = scan::run(ctx, run.id).await.unwrap_err();
+    let err = scan::run(ctx, run.id, NvdRefresh::RespectAge)
+        .await
+        .unwrap_err();
     assert!(err.to_string().contains("disabled"));
     let failed = scan_runs::Model::find_by_id(&ctx.db, run.id).await.unwrap();
     assert_eq!(failed.status, "failed");
     assert!(failed.error_messages()[0].contains("settings.security.enabled"));
 
     enable_scanning(ctx);
-    scan::run(ctx, run.id).await.unwrap();
+    scan::run(ctx, run.id, NvdRefresh::RespectAge)
+        .await
+        .unwrap();
     let again = scan_runs::Model::find_by_id(&ctx.db, run.id).await.unwrap();
     assert_eq!(
         again.status, "failed",

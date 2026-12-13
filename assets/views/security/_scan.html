@@ -21,7 +21,7 @@
     {% if is_admin %}
     <div class="sync-actions">
       <button class="outline" hx-post="/security/scan" hx-target="#scan-status" hx-swap="outerHTML"
-              {% if scan and scan.active %}disabled{% endif %}>Scan now</button>
+              {% if scan and scan.active %}disabled{% endif %}>Force NVD refresh</button>
     </div>
     {% endif %}
   </div>

@@ -2,7 +2,7 @@ use loco_rs::prelude::*;
 
 use crate::{
     models::scan_runs::{self, StartOutcome},
-    services::security::scan,
+    services::security::scan::{self, NvdRefresh},
 };
 
 pub struct SecurityScan;
@@ -25,7 +25,7 @@ impl Task for SecurityScan {
             }
             StartOutcome::Started(run) => {
                 let id = run.id;
-                let outcome = scan::run(ctx, id).await;
+                let outcome = scan::run(ctx, id, NvdRefresh::RespectAge).await;
                 let run = scan_runs::Model::find_by_id(&ctx.db, id).await?;
                 println!(
                     "Scan {id}: {} - {} components ({} refreshed from NVD), {} KEV flags changed",

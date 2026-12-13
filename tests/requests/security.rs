@@ -218,7 +218,7 @@ async fn scan_now_is_admin_only_and_reports_progress_and_failure() {
 
         sign_in_as(&mut request, &ctx, VIEWER_EMAIL).await;
         let page = request.get("/security").await.text();
-        assert!(!page.contains("Scan now"));
+        assert!(!page.contains("Force NVD refresh"));
         let token = csrf_from(&request, "/security").await;
         request
             .post("/security/scan")
@@ -229,7 +229,7 @@ async fn scan_now_is_admin_only_and_reports_progress_and_failure() {
 
         sign_in_as(&mut request, &ctx, ADMIN_EMAIL).await;
         let page = request.get("/security").await.text();
-        assert!(page.contains("Scan now"));
+        assert!(page.contains("Force NVD refresh"));
         assert!(page.contains("No scan has run yet"));
         let token = csrf_from(&request, "/security").await;
 

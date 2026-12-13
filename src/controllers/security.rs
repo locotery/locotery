@@ -15,7 +15,7 @@ use crate::{
         scan_runs::{self, StartOutcome},
         users,
     },
-    services::security::rules::store,
+    services::security::{rules::store, scan::NvdRefresh},
     views::{
         inventory::{StackLink, utc},
         layout::CurrentUserView,
@@ -356,7 +356,7 @@ pub async fn start_scan(
             false,
         ),
         StartOutcome::Started(run) => {
-            security_scan::enqueue(&ctx, run).await?;
+            security_scan::enqueue(&ctx, run, NvdRefresh::Force).await?;
             let latest = scan_runs::Model::latest(&ctx.db).await?;
             scan_panel(&v, &admin, latest.as_ref(), None, false)
         }
