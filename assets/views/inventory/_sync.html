@@ -23,7 +23,7 @@
               {% if sync and sync.active %}disabled{% endif %}>Sync now</button>
       <button class="outline secondary" hx-post="/inventory/prune" hx-target="#sync-status" hx-swap="outerHTML"
               hx-confirm="Permanently delete every resource marked deleted, with its history? This cannot be undone."
-              {% if sync and sync.active %}disabled{% endif %}>Prune deleted</button>
+              {% if (sync and sync.active) or not has_deleted %}disabled{% endif %}>Prune deleted</button>
     </div>
     {% endif %}
   </div>
